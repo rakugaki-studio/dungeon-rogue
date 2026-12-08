@@ -1,0 +1,549 @@
+* { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      background: #050510;
+      color: #ddd;
+      overscroll-behavior: none;
+    }
+    body {
+      font-family: "Yu Mincho", "Hiragino Mincho ProN", "Hiragino Mincho Pro", "Yu Gothic", serif;
+    }
+    button, input, select, textarea { font: inherit; }
+    #root { min-height: 100vh; }
+    .loading {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      text-align: center;
+      color: #adf;
+      background: radial-gradient(circle at top, #101030, #050510 70%);
+    }
+    .loading small { display:block; color:#889; margin-top:10px; line-height:1.6; }
+
+    .sigilIcon {
+      display:inline-grid; place-items:center;
+      min-width:1.55em; min-height:1.55em; padding:0 .18em;
+      border:1px solid rgba(220,180,100,.55); border-radius:6px;
+      background:linear-gradient(180deg,rgba(44,32,24,.95),rgba(12,10,14,.96));
+      color:#f3d38a; text-shadow:0 1px 0 #000,0 0 8px rgba(255,190,80,.35);
+      box-shadow:inset 0 0 0 1px rgba(255,255,255,.05),0 2px 5px rgba(0,0,0,.45);
+      font-family:"Yu Mincho","Hiragino Mincho ProN",serif; font-weight:900; line-height:1;
+    }
+    .enemyEmoji3d {
+      display:inline-grid; place-items:center; width:112px; height:112px;
+      border:2px solid rgba(210,150,72,.45); border-radius:18px;
+      background:radial-gradient(circle at 35% 25%,rgba(96,58,28,.65),rgba(12,8,14,.95) 70%);
+      color:#f2c878; font-family:"Yu Mincho","Hiragino Mincho ProN",serif; font-weight:900;
+      text-shadow:0 3px 0 #000,0 0 14px rgba(255,120,40,.38);
+      box-shadow:inset 0 0 18px rgba(255,190,80,.16),0 18px 22px rgba(0,0,0,.65);
+    }
+  
+
+/* Dungeon Rogue: SE/effect tone update */
+.dungeonFxRoot { mix-blend-mode: screen; }
+.dungeonFxSlashLine { animation: dungeonFxSlash 0.58s ease-out both; }
+.dungeonFxClawLine { animation: dungeonFxClaw 0.62s ease-out both; }
+.dungeonFxPierceLine { animation: dungeonFxPierce 0.54s ease-out both; }
+.dungeonFxImpactRing { animation: dungeonFxImpact 0.62s ease-out both; }
+.dungeonFxRune { animation: dungeonFxRune 0.78s ease-out both; }
+.dungeonFxPulse { animation: dungeonFxPulse 0.74s ease-out both; }
+.dungeonFxDust { animation: dungeonFxDust 0.72s ease-out both; }
+.dungeonFxRise { animation: dungeonFxRise 0.86s ease-out both; }
+.dungeonFxFall { animation: dungeonFxFall 0.7s ease-out both; }
+.dungeonFxSmoke { animation: dungeonFxSmoke 0.9s ease-out both; }
+.dungeonFxMist { animation: dungeonFxMist 0.74s ease-out both; }
+@keyframes dungeonFxSlash {
+  0% { opacity:0; transform:translate(-70%,-42%) rotate(-37deg) scaleX(.2); filter:blur(2px); }
+  18% { opacity:1; filter:blur(0); }
+  100% { opacity:0; transform:translate(-18%,-60%) rotate(-37deg) scaleX(1.15); filter:blur(4px); }
+}
+@keyframes dungeonFxClaw {
+  0% { opacity:0; transform:translate(-62%,-46%) rotate(-18deg) scaleX(.25); }
+  18% { opacity:1; }
+  100% { opacity:0; transform:translate(-20%,-52%) rotate(-18deg) scaleX(1.08); filter:blur(3px); }
+}
+@keyframes dungeonFxPierce {
+  0% { opacity:0; transform:translate(-80%,-50%) scaleX(.1); }
+  14% { opacity:1; }
+  100% { opacity:0; transform:translate(-5%,-50%) scaleX(1.18); filter:blur(3px); }
+}
+@keyframes dungeonFxImpact {
+  0% { opacity:0; transform:translate(-50%,-50%) scale(.25); }
+  20% { opacity:.95; }
+  100% { opacity:0; transform:translate(-50%,-50%) scale(1.6); filter:blur(3px); }
+}
+@keyframes dungeonFxRune {
+  0% { opacity:0; transform:translate(-50%,-50%) rotate(-35deg) scale(.45); }
+  22% { opacity:.9; }
+  100% { opacity:0; transform:translate(-50%,-50%) rotate(65deg) scale(1.15); filter:blur(2px); }
+}
+@keyframes dungeonFxPulse {
+  0% { opacity:0; transform:translate(-50%,-50%) scale(.55); }
+  22% { opacity:.9; }
+  100% { opacity:0; transform:translate(-50%,-50%) scale(1.25); filter:blur(4px); }
+}
+@keyframes dungeonFxDust {
+  0% { opacity:0; transform:translate(-50%,10%) scale(.7); }
+  22% { opacity:.65; }
+  100% { opacity:0; transform:translate(-50%,-22%) scale(1.25); filter:blur(8px); }
+}
+@keyframes dungeonFxRise {
+  0% { opacity:0; transform:translateY(18px) scale(.65); }
+  25% { opacity:.9; }
+  100% { opacity:0; transform:translateY(-48px) scale(.25); }
+}
+@keyframes dungeonFxFall {
+  0% { opacity:0; transform:translate(-50%,-120%) scale(.7); }
+  18% { opacity:1; }
+  100% { opacity:0; transform:translate(-50%,8%) scale(1.2); filter:blur(5px); }
+}
+@keyframes dungeonFxSmoke {
+  0% { opacity:0; transform:translate(-50%,-40%) scale(.45); }
+  25% { opacity:.75; }
+  100% { opacity:0; transform:translate(-50%,-80%) scale(1.55); filter:blur(12px); }
+}
+@keyframes dungeonFxMist {
+  0% { opacity:0; transform:translate(-68%,-50%) scaleX(.25); }
+  28% { opacity:.75; }
+  100% { opacity:0; transform:translate(-30%,-50%) scaleX(1.2); filter:blur(7px); }
+}
+
+
+/* Dungeon Rogue: flashy skill identity + battle typography update */
+.dungeonFxRoot { mix-blend-mode: screen; transform-style: preserve-3d; }
+.dungeonFxShard { animation: dungeonFxShard 0.72s cubic-bezier(.18,.82,.18,1) both; }
+.dungeonFxFlame { animation: dungeonFxFlame 0.86s ease-out both; }
+.dungeonFxIceShard { animation: dungeonFxIceShard 0.82s ease-out both; }
+.dungeonFxBolt { animation: dungeonFxBolt 0.56s steps(2,end) both; }
+.dungeonFxDarkOrb { animation: dungeonFxDarkOrb 0.92s ease-out both; }
+.dungeonFxHolyRay { animation: dungeonFxHolyRay 0.8s ease-out both; }
+.dungeonFxPoisonBubble { animation: dungeonFxPoisonBubble 0.95s ease-out both; }
+.dungeonFxBloodSpark { animation: dungeonFxBloodSpark 0.78s ease-out both; }
+.dungeonFxGuardWall { animation: dungeonFxGuardWall 0.82s ease-out both; }
+.dungeonFxRuneMark { animation: dungeonFxRuneMark 0.95s ease-out both; }
+.dungeonFxAfterImage { animation: dungeonFxAfterImage 0.7s ease-out both; }
+.dungeonFxShockWave { animation: dungeonFxShockWave 0.72s ease-out both; }
+.dungeonFxScreenCrack { animation: dungeonFxScreenCrack 0.78s ease-out both; }
+.dungeonBattleFlashCard { animation: dungeonBattleFlashCard .72s cubic-bezier(.15,.95,.22,1) both; }
+.dungeonSkillNamePlate { animation: dungeonSkillNamePlate .72s cubic-bezier(.2,.85,.2,1) both; }
+.dungeonDamageNumber { animation: dungeonDamageNumber .72s cubic-bezier(.1,.98,.16,1) both; }
+.dungeonHealNumber { animation: dungeonHealNumber .84s ease-out both; }
+.dungeonSkillNameBanner { animation: dungeonSkillNameBanner .64s ease-out both; }
+@keyframes dungeonFxShard {
+  0% { opacity:0; transform:translate(-50%,-50%) rotate(var(--r,0deg)) scale(.18); filter:blur(4px); }
+  18% { opacity:1; filter:blur(0); }
+  100% { opacity:0; transform:translate(calc(-50% + var(--dx,0px)), calc(-50% + var(--dy,0px))) rotate(calc(var(--r,0deg) + 25deg)) scale(1.24); filter:blur(3px); }
+}
+@keyframes dungeonFxFlame {
+  0% { opacity:0; transform:translate(-50%,18%) scale(.35) rotate(var(--r,0deg)); filter:blur(5px); }
+  20% { opacity:.95; filter:blur(0); }
+  100% { opacity:0; transform:translate(calc(-50% + var(--dx,0px)), calc(-78% + var(--dy,0px))) scale(1.45) rotate(calc(var(--r,0deg) + 18deg)); filter:blur(8px); }
+}
+@keyframes dungeonFxIceShard {
+  0% { opacity:0; transform:translate(calc(-50% + var(--sx,0px)), -105%) rotate(var(--r,0deg)) scaleY(.2); }
+  22% { opacity:1; }
+  100% { opacity:0; transform:translate(calc(-50% + var(--dx,0px)), calc(-42% + var(--dy,0px))) rotate(calc(var(--r,0deg) + 10deg)) scaleY(1.35); filter:blur(2px); }
+}
+@keyframes dungeonFxBolt {
+  0% { opacity:0; transform:translate(-50%,-110%) scaleY(.2) skewX(-12deg); }
+  16% { opacity:1; }
+  48% { opacity:.95; transform:translate(-50%,-50%) scaleY(1.2) skewX(10deg); }
+  100% { opacity:0; transform:translate(-50%,4%) scaleY(.8) skewX(-16deg); filter:blur(5px); }
+}
+@keyframes dungeonFxDarkOrb {
+  0% { opacity:0; transform:translate(-50%,-50%) scale(.2) rotate(0deg); filter:blur(8px); }
+  25% { opacity:.9; }
+  100% { opacity:0; transform:translate(-50%,-50%) scale(1.62) rotate(155deg); filter:blur(10px); }
+}
+@keyframes dungeonFxHolyRay {
+  0% { opacity:0; transform:translate(-50%,-86%) scaleY(.15); }
+  18% { opacity:.92; }
+  100% { opacity:0; transform:translate(-50%,-54%) scaleY(1.45); filter:blur(9px); }
+}
+@keyframes dungeonFxPoisonBubble {
+  0% { opacity:0; transform:translate(-50%,14%) scale(.28); filter:blur(4px); }
+  30% { opacity:.78; }
+  100% { opacity:0; transform:translate(calc(-50% + var(--dx,0px)), calc(-88% + var(--dy,0px))) scale(1.12); filter:blur(7px); }
+}
+@keyframes dungeonFxBloodSpark {
+  0% { opacity:0; transform:translate(-50%,-45%) rotate(var(--r,0deg)) scale(.22); }
+  18% { opacity:1; }
+  100% { opacity:0; transform:translate(calc(-50% + var(--dx,0px)), calc(-50% + var(--dy,0px))) rotate(calc(var(--r,0deg) + 45deg)) scale(1.12); filter:blur(3px); }
+}
+@keyframes dungeonFxGuardWall {
+  0% { opacity:0; transform:translate(-50%,-50%) scale(.55) rotateX(58deg); }
+  24% { opacity:.92; }
+  100% { opacity:0; transform:translate(-50%,-50%) scale(1.18) rotateX(58deg); filter:blur(4px); }
+}
+@keyframes dungeonFxRuneMark {
+  0% { opacity:0; transform:translate(-50%,-50%) rotate(-75deg) scale(.42); }
+  22% { opacity:.9; }
+  100% { opacity:0; transform:translate(-50%,-50%) rotate(80deg) scale(1.36); filter:blur(5px); }
+}
+@keyframes dungeonFxAfterImage {
+  0% { opacity:0; transform:translate(-82%,-50%) scaleX(.2); }
+  16% { opacity:.9; }
+  100% { opacity:0; transform:translate(-20%,-50%) scaleX(1.25); filter:blur(8px); }
+}
+@keyframes dungeonFxShockWave {
+  0% { opacity:0; transform:translate(-50%,-50%) scale(.2); }
+  18% { opacity:.8; }
+  100% { opacity:0; transform:translate(-50%,-50%) scale(2.15); filter:blur(5px); }
+}
+@keyframes dungeonFxScreenCrack {
+  0% { opacity:0; transform:translate(-50%,-50%) scale(.35) rotate(-8deg); }
+  18% { opacity:.9; }
+  100% { opacity:0; transform:translate(-50%,-50%) scale(1.18) rotate(5deg); filter:blur(2px); }
+}
+@keyframes dungeonBattleFlashCard {
+  0% { opacity:0; transform:translateY(14px) scale(.86); filter:blur(6px); }
+  20% { opacity:1; transform:translateY(0) scale(1.05); filter:blur(0); }
+  100% { opacity:0; transform:translateY(-18px) scale(.96); filter:blur(3px); }
+}
+@keyframes dungeonSkillNamePlate {
+  0% { opacity:0; letter-spacing:8px; transform:translateY(8px) scale(.94); }
+  22% { opacity:1; letter-spacing:3px; transform:translateY(0) scale(1.02); }
+  100% { opacity:.15; letter-spacing:1px; transform:translateY(-8px) scale(.98); }
+}
+@keyframes dungeonDamageNumber {
+  0% { opacity:0; transform:translateY(18px) scale(.55) rotate(-4deg); filter:blur(4px); }
+  18% { opacity:1; transform:translateY(0) scale(1.22) rotate(1deg); filter:blur(0); }
+  100% { opacity:0; transform:translateY(-34px) scale(.92) rotate(3deg); filter:blur(2px); }
+}
+@keyframes dungeonHealNumber {
+  0% { opacity:0; transform:translateY(16px) scale(.65); filter:blur(3px); }
+  25% { opacity:1; transform:translateY(0) scale(1.15); }
+  100% { opacity:0; transform:translateY(-46px) scale(.92); filter:blur(4px); }
+}
+@keyframes dungeonSkillNameBanner {
+  0% { opacity:0; transform:translateY(8px) scale(.92); filter:blur(5px); }
+  22% { opacity:1; transform:translateY(0) scale(1.04); filter:blur(0); }
+  100% { opacity:1; transform:translateY(0) scale(1); }
+}
+
+
+
+/* ── Dungeon Rogue: job select illustration overhaul ───────────── */
+.jobSelectScreen{
+  position:relative;
+  isolation:isolate;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(105,66,28,.24), transparent 34%),
+    radial-gradient(circle at 10% 24%, rgba(120,28,18,.18), transparent 38%),
+    radial-gradient(circle at 86% 18%, rgba(30,78,115,.14), transparent 36%),
+    linear-gradient(180deg,#07060b 0%,#100909 48%,#050306 100%);
+}
+.jobSelectScreen:before{
+  content:"";
+  position:absolute; inset:0; pointer-events:none; z-index:-1;
+  background:
+    linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px),
+    linear-gradient(180deg,rgba(255,255,255,.025) 1px,transparent 1px);
+  background-size:46px 46px,46px 46px;
+  mask-image:radial-gradient(circle at 50% 18%,#000 0%,transparent 78%);
+}
+.jobSelectTitle{
+  color:#d7a748;
+  margin:0 0 2px;
+  letter-spacing:4px;
+  font-family:"Yu Mincho","Hiragino Mincho ProN",Georgia,serif;
+  text-shadow:0 0 16px rgba(199,104,24,.72),0 3px 5px #000;
+}
+.jobSelectHint{
+  color:#8f7440;
+  font-size:10px;
+  margin:0 0 4px;
+  font-family:"Yu Mincho","Hiragino Mincho ProN",Georgia,serif;
+  letter-spacing:1px;
+}
+.jobGridDark{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:10px;
+  padding:0 10px 18px;
+  max-width:520px;
+  width:100%;
+}
+.jobCardDark{
+  position:relative;
+  overflow:hidden;
+  cursor:pointer;
+  min-height:258px;
+  border-radius:15px;
+  padding:0;
+  border:1px solid rgba(208,153,75,.34);
+  background:
+    linear-gradient(180deg,rgba(34,25,20,.94),rgba(8,7,11,.98)),
+    radial-gradient(circle at 50% 0%,rgba(255,180,80,.16),transparent 58%);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.045), inset 0 -32px 55px rgba(0,0,0,.48), 0 14px 28px rgba(0,0,0,.48);
+  transform:translateY(0);
+  transition:transform .16s ease, border-color .16s ease, box-shadow .16s ease, filter .16s ease;
+}
+.jobCardDark:before{
+  content:"";
+  position:absolute; inset:0; pointer-events:none;
+  background:radial-gradient(circle at 50% 22%,var(--jobGlow),transparent 42%);
+  opacity:.62;
+}
+.jobCardDark:after{
+  content:"";
+  position:absolute; inset:6px; pointer-events:none;
+  border:1px solid rgba(255,220,145,.11);
+  border-radius:11px;
+  box-shadow:inset 0 0 18px rgba(0,0,0,.7);
+}
+.jobCardDark:hover{
+  transform:translateY(-3px);
+  border-color:rgba(245,194,103,.7);
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.06), inset 0 -32px 55px rgba(0,0,0,.4), 0 18px 34px rgba(0,0,0,.56), 0 0 28px var(--jobGlow);
+  filter:saturate(1.06) brightness(1.06);
+}
+.jobPortrait{
+  position:relative;
+  height:142px;
+  margin:8px 8px 4px;
+  border-radius:12px;
+  overflow:hidden;
+  border:1px solid rgba(225,171,80,.22);
+  background:radial-gradient(circle at 50% 18%,rgba(255,227,144,.08),transparent 35%), linear-gradient(180deg,#19110f,#09070b 72%);
+  box-shadow:inset 0 0 22px rgba(0,0,0,.72),0 9px 18px rgba(0,0,0,.46);
+}
+.jobPortrait:before{
+  content:"";
+  position:absolute; inset:-20%;
+  background:conic-gradient(from 200deg at 50% 42%,transparent 0deg,var(--jobGlow) 45deg,transparent 92deg,transparent 360deg);
+  opacity:.42;
+  animation:jobTorchSway 4.8s ease-in-out infinite;
+}
+.jobPortrait svg{ position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+.jobPortrait img.jobPortraitImg{ position:absolute; inset:0; width:100%; height:100%; object-fit:contain; object-position:center bottom; filter:drop-shadow(0 5px 7px rgba(0,0,0,.62)); z-index:1; pointer-events:none; }
+.jobGround{ fill:rgba(0,0,0,.55); }
+.jobBackRune{ fill:none; stroke:var(--jobAccent); stroke-width:1.2; opacity:.25; stroke-dasharray:4 7; }
+.jobCloak{ fill:var(--jobMain); stroke:#050303; stroke-width:3; filter:drop-shadow(0 8px 5px rgba(0,0,0,.72)); }
+.jobArmor{ fill:var(--jobMetal); stroke:#070606; stroke-width:3; }
+.jobAccent{ fill:var(--jobAccent); stroke:#070606; stroke-width:2; }
+.jobSkin{ fill:#c69b76; stroke:#070606; stroke-width:2.3; }
+.jobDarkStroke{ fill:none; stroke:#090707; stroke-width:5; stroke-linecap:round; stroke-linejoin:round; }
+.jobBrightStroke{ fill:none; stroke:var(--jobAccent); stroke-width:2.3; stroke-linecap:round; stroke-linejoin:round; filter:drop-shadow(0 0 5px var(--jobGlow)); }
+.jobWeapon{ fill:none; stroke:var(--jobAccent); stroke-width:5; stroke-linecap:round; stroke-linejoin:round; filter:drop-shadow(0 0 6px var(--jobGlow)); }
+.jobRuneText{ fill:#f5d891; font-family:"Yu Mincho","Hiragino Mincho ProN",serif; font-size:26px; font-weight:900; text-anchor:middle; filter:drop-shadow(0 2px 0 #000) drop-shadow(0 0 8px var(--jobGlow)); }
+.jobFigure{ transform-origin:90px 96px; animation:jobBreath 3.4s ease-in-out infinite; }
+.jobNamePlate{
+  position:relative;
+  z-index:2;
+  padding:0 10px 10px;
+  text-align:center;
+}
+.jobClassName{
+  color:#ffe6a9;
+  font-weight:900;
+  font-size:15px;
+  letter-spacing:2px;
+  font-family:"Yu Mincho","Hiragino Mincho ProN",Georgia,serif;
+  text-shadow:0 0 9px var(--jobGlow),0 2px 3px #000;
+}
+.jobClassRole{
+  color:var(--jobAccent);
+  font-size:10px;
+  font-weight:700;
+  margin:2px 0 5px;
+  text-shadow:0 1px 2px #000;
+}
+.jobFlavor{
+  color:#9a8a70;
+  font-size:9px;
+  line-height:1.35;
+  min-height:25px;
+  margin-top:4px;
+}
+.jobStatsGrid{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:3px 6px;
+  margin-top:5px;
+}
+.jobStatLine{ display:grid; grid-template-columns:28px 1fr 22px; align-items:center; gap:3px; color:#857967; font-size:8px; }
+.jobStatBar{ height:5px; border-radius:999px; background:#0b0a0c; border:1px solid rgba(255,255,255,.06); overflow:hidden; box-shadow:inset 0 1px 3px rgba(0,0,0,.8); }
+.jobStatFill{ height:100%; width:var(--statPct); background:linear-gradient(90deg,var(--jobMain),var(--jobAccent)); box-shadow:0 0 8px var(--jobGlow); }
+.jobStartReel{ display:flex; gap:2px; flex-wrap:wrap; justify-content:center; margin-top:6px; }
+.jobStartSlot{
+  color:var(--jobAccent);
+  font-size:9px;
+  background:linear-gradient(180deg,#17120e,#09080a);
+  border:1px solid rgba(218,165,82,.22);
+  border-radius:4px;
+  padding:1px 3px;
+  display:inline-flex;
+  align-items:center;
+  gap:1px;
+}
+@keyframes jobBreath{
+  0%,100%{ transform:translateY(0) scale(1); }
+  50%{ transform:translateY(-2px) scale(1.012); }
+}
+@keyframes jobTorchSway{
+  0%,100%{ transform:rotate(-3deg) scale(1); opacity:.35; }
+  50%{ transform:rotate(4deg) scale(1.08); opacity:.56; }
+}
+@media (max-width:420px){
+  .jobGridDark{ gap:8px; padding:0 8px 16px; }
+  .jobCardDark{ min-height:246px; }
+  .jobPortrait{ height:132px; margin:7px 7px 3px; }
+  .jobClassName{ font-size:14px; letter-spacing:1px; }
+  .jobFlavor{ display:none; }
+}
+
+
+/* ── Dungeon Rogue: cohesive illustration + SE mood pass ─────────────
+   Darker, rougher, hand-drawn dungeon cards.  */
+.jobSelectScreen{
+  background:
+    radial-gradient(circle at 50% -8%, rgba(146,82,32,.18), transparent 34%),
+    radial-gradient(circle at 13% 26%, rgba(80,20,18,.16), transparent 38%),
+    radial-gradient(circle at 82% 20%, rgba(31,42,62,.16), transparent 35%),
+    linear-gradient(180deg,#060507 0%,#0b0708 48%,#030204 100%)!important;
+}
+.jobSelectScreen:after{
+  content:""; position:absolute; inset:0; z-index:-1; pointer-events:none;
+  background:
+    repeating-linear-gradient(115deg, rgba(255,214,135,.025) 0 1px, transparent 1px 8px),
+    radial-gradient(circle at 50% 16%, transparent 0 34%, rgba(0,0,0,.55) 82%);
+  mix-blend-mode:screen; opacity:.58;
+}
+.jobCardDark{
+  border-radius:10px!important;
+  border-color:rgba(137,104,63,.55)!important;
+  background:
+    linear-gradient(180deg,rgba(28,21,16,.96),rgba(6,5,7,.99)),
+    radial-gradient(circle at 50% 12%,rgba(174,110,44,.13),transparent 55%)!important;
+  box-shadow:
+    inset 0 0 0 1px rgba(255,230,170,.05),
+    inset 0 -38px 58px rgba(0,0,0,.64),
+    0 14px 32px rgba(0,0,0,.58)!important;
+}
+.jobCardDark:before{ opacity:.34!important; filter:blur(6px); }
+.jobCardDark:after{
+  inset:5px!important; border-radius:7px!important;
+  border-color:rgba(224,177,92,.13)!important;
+  background:
+    linear-gradient(135deg, rgba(255,255,255,.035), transparent 22%, transparent 76%, rgba(0,0,0,.26)),
+    repeating-linear-gradient(0deg, rgba(255,255,255,.018) 0 1px, transparent 1px 6px);
+}
+.jobPortrait{
+  border-radius:7px!important;
+  border-color:rgba(118,91,58,.72)!important;
+  background:
+    radial-gradient(circle at 50% 28%,rgba(126,75,32,.19),transparent 32%),
+    linear-gradient(180deg,#17100c 0%,#080608 77%,#050405 100%)!important;
+  box-shadow:inset 0 0 26px rgba(0,0,0,.82), inset 0 0 0 1px rgba(255,220,140,.045), 0 9px 18px rgba(0,0,0,.52)!important;
+}
+.jobPortrait:before{
+  opacity:.26!important;
+  background:conic-gradient(from 210deg at 50% 45%, transparent 0deg, rgba(255,144,56,.28) 38deg, transparent 86deg, transparent 360deg)!important;
+}
+.jobPortrait:after{
+  content:""; position:absolute; inset:0; pointer-events:none;
+  background:
+    radial-gradient(circle at 50% 48%, transparent 0 54%, rgba(0,0,0,.48) 86%),
+    repeating-linear-gradient(112deg, rgba(255,230,160,.035) 0 1px, transparent 1px 7px);
+  mix-blend-mode:overlay; opacity:.72;
+}
+.jobPortrait svg{ filter:contrast(1.08) saturate(.82) sepia(.12); }
+.jobCloak,.jobArmor,.jobAccent,.jobSkin{
+  stroke:#030202!important;
+  stroke-width:3.7!important;
+  stroke-linejoin:round!important;
+  paint-order:stroke fill!important;
+}
+.jobCloak{ filter:drop-shadow(0 10px 3px rgba(0,0,0,.78)) drop-shadow(0 0 1px #000)!important; }
+.jobArmor{ fill:color-mix(in srgb,var(--jobMetal) 72%,#17100b)!important; }
+.jobAccent{ fill:color-mix(in srgb,var(--jobAccent) 76%,#5a3519)!important; }
+.jobBrightStroke,.jobWeapon{
+  stroke-width:4.1!important;
+  stroke:#d7b16a!important;
+  filter:drop-shadow(0 0 4px rgba(255,176,74,.28)) drop-shadow(0 2px 0 #000)!important;
+}
+.jobRuneText{ opacity:.72!important; fill:#b99355!important; filter:drop-shadow(0 2px 0 #000)!important; }
+.jobBackRune{ opacity:.17!important; stroke-dasharray:3 8!important; }
+.jobInkHatch{
+  fill:none; stroke:rgba(0,0,0,.62); stroke-width:1.25; stroke-linecap:round; stroke-linejoin:round; opacity:.78;
+}
+.jobInkScratch{
+  fill:none; stroke:rgba(228,178,96,.24); stroke-width:.9; stroke-linecap:round; opacity:.64;
+}
+.jobFigure{ animation:jobBreathGrit 4.4s ease-in-out infinite!important; }
+@keyframes jobBreathGrit{
+  0%,100%{ transform:translateY(0) scale(1) rotate(-.4deg); }
+  50%{ transform:translateY(-1px) scale(1.006) rotate(.45deg); }
+}
+.jobClassName{ color:#e5c06f!important; text-shadow:0 2px 0 #000,0 0 8px rgba(179,91,32,.34)!important; }
+.jobClassRole{ color:#a98c55!important; }
+.jobFlavor{ color:#83745e!important; }
+.jobStartSlot,.sigilIcon{
+  border-color:rgba(155,120,70,.45)!important;
+  background:linear-gradient(180deg,#17100d,#070608)!important;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.035),0 2px 5px rgba(0,0,0,.5)!important;
+}
+.enemySprite3d{
+  filter:contrast(1.08) saturate(.9) sepia(.08) drop-shadow(0 12px 6px rgba(0,0,0,.72))!important;
+}
+.enemyEmoji3d{
+  border-radius:10px!important;
+  border-color:rgba(138,102,60,.62)!important;
+  background:radial-gradient(circle at 38% 28%,rgba(97,55,24,.5),rgba(10,7,9,.98) 72%)!important;
+  color:#d2a663!important;
+}
+
+
+
+    /* Dungeon Rogue: font pass for skill/status descriptions */
+    :root {
+      --dungeon-ui-font: "Yu Mincho", "Hiragino Mincho ProN", "Hiragino Mincho Pro", "Yu Gothic", serif;
+      --dungeon-desc-font: "Hiragino Mincho ProN", "Yu Mincho", "Yu Gothic", serif;
+      --dungeon-num-font: "Georgia", "Times New Roman", "Yu Mincho", serif;
+    }
+    body, #root, button, input, select, textarea {
+      font-family: var(--dungeon-ui-font) !important;
+      font-feature-settings: "palt" 1;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
+    }
+    #root button {
+      letter-spacing: .05em;
+      font-weight: 800;
+    }
+    /* 技説明・状態説明・小さな注釈を、石板に刻んだ文字のように見せる */
+    #root div[style*="font-size: 10px"],
+    #root div[style*="font-size: 11px"],
+    #root div[style*="font-size: 12px"],
+    #root span[style*="font-size: 10px"],
+    #root span[style*="font-size: 11px"],
+    #root span[style*="font-size: 12px"],
+    #root small {
+      font-family: var(--dungeon-desc-font) !important;
+      font-weight: 700;
+      letter-spacing: .055em;
+      line-height: 1.5;
+      text-shadow: 0 1px 0 #000, 0 0 7px rgba(215, 160, 82, .14);
+    }
+    /* ATK/MAG/MPなどの数値説明は読みにくくならないよう少し整える */
+    #root div[style*="ATK"],
+    #root div[style*="MAG"],
+    #root div[style*="MP"],
+    #root span[style*="ATK"],
+    #root span[style*="MAG"],
+    #root span[style*="MP"] {
+      font-family: var(--dungeon-desc-font) !important;
+      font-variant-numeric: tabular-nums;
+    }
+    /* 技名・RANK・状態チップは重めの彫刻文字に寄せる */
+    #root div[style*="RANK"],
+    #root span[style*="RANK"],
+    .sigilIcon,
+    .enemyEmoji3d {
+      font-family: var(--dungeon-ui-font) !important;
+      letter-spacing: .08em;
+      font-weight: 900;
+    }

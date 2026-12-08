@@ -1,0 +1,1 @@
+Dungeon Rogue - index.html を Chrome/Edge で開く。css/js/BGM/効果音 は同じ場所に置いたまま使用。最初にクリックで音が有効化。

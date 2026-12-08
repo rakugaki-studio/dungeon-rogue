@@ -1,0 +1,33 @@
+/* ── 文字まわりの仕上げ（2026-12-09）─────────────────────────────
+   字体をドット絵の DotGothic16 にそろえ、文字にかけた光る影をやめる。
+   色・枠・バー・背景などの見た目は style.css と 05-app.js の元のまま。
+   技の演出（.dungeonFxRoot の中）の文字はそのまま。いちばん最後に読む。 */
+:root{
+  --px-font:"DotGothic16","MS Gothic","Osaka-Mono",monospace;
+}
+/* style.css の「#root div[style*=…]」（明朝体にする上書き）より強くするため、#root を2つ重ねる */
+html body, #root, #root#root *, #root#root button, #root#root input{
+  font-family:var(--px-font) !important;
+  font-weight:400 !important;
+  letter-spacing:0 !important;
+  font-feature-settings:normal !important;
+}
+/* 文字の光る影をやめる */
+#root#root *:not(.dungeonFxRoot):not(.dungeonFxRoot *){
+  text-shadow:none !important;
+}
+/* タイトルの題名だけは、ぼかさない影（右下にずらした黒）で絵から浮かせる */
+#root#root .titleLogo.titleLogo div{ text-shadow:3px 3px 0 #120a04, -1px -1px 0 #120a04, 1px -1px 0 #120a04, -1px 1px 0 #120a04 !important; }
+/* タイトルのコマンド窓（RPG のメニュー）：二重の枠・▶ のカーソルが点滅 */
+#root .titleCmd{
+  background:rgba(8,6,4,.92); border:2px solid #caa24a; outline:1px solid #5a4318; outline-offset:-6px;
+  padding:12px 10px; display:flex; flex-direction:column; gap:2px;
+}
+#root .titleCmd .titleCmdRow{
+  display:flex; align-items:center; gap:6px; width:100%; background:none; border:0; padding:7px 8px;
+  color:#e9dcb4; font-size:18px; text-align:left; cursor:pointer;
+}
+#root .titleCmd .titleCmdRow.on{ color:#ffd77a; }
+#root .titleCmd .titleCmdCursor{ display:inline-block; width:1.1em; color:#ffd77a; font-size:15px; animation:titleCmdBlink 1s steps(1) infinite; }
+@keyframes titleCmdBlink{ 50%{ opacity:0; } }
+.loading{ font-family:var(--px-font); }

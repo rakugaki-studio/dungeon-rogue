@@ -246,7 +246,7 @@
     "＋3T被ダメ20%減": " + -20% damage taken 3T", "会 会心撃！ 会心!! ": "会 Critical Blow! CRITICAL!! ", "会 会心撃！ ": "会 Critical Blow! ",
     "ダメ＋敵ATK3T×0.8（MP": " dmg + enemy ATK×0.8 3T (MP ", "癒しの祈祷！ 3ターン毎ターンHP10%回復（今+": "Healing Prayer! Heal 10% HP each turn for 3 turns (now +",
     "猛毒炎！ 毒3T＋火傷3T付与（MP": "Toxic Flame! Poison 3T + burn 3T (MP ", "捨て身の構え！ 2T与ダメ×2・被ダメ×1.2": "Reckless Stance! 2T: damage dealt ×2, taken ×1.2",
-    "浄化！ 自分の弱体と敵の強化を解除": "Purify! Cleared your debuffs and enemy buffs",
+    "浄化！ 自分の弱体と敵の強化を解除": "Purify! Cleared your debuffs and enemy buffs", "浄化！ 自分の弱体とあなたの強化を解除": "Purify! Cleared its debuffs and your buffs", "模倣！ まねる技がまだ無い… ": "Mimic! Nothing to copy yet... ", "トラップリール！ あなたのミスを爆弾に変えた（踏むと最大HP20%）": "Trap Reel! Your Misses became Bombs (20% max HP if hit)",
     "死神の宣告！ …ボスには効かない": "Death Sentence! ...no effect on bosses", "死神の宣告！ 4ターン後に敵は死ぬ": "Death Sentence! The enemy dies in 4 turns",
     "模倣！ 敵の技がまだ無い… ": "Mimic! The enemy hasn't used a move yet... ", " を再現 ": " copied ",
     "（100G消費）": " (100G used)", "（G不足で×1）": " (not enough G, ×1)",
@@ -259,7 +259,7 @@
     "力尽きた…": "You fell...", "敵が爆弾を踏んだ！ ": "The enemy stepped on a Bomb! ", "ダメージ（最大HP20%）": " damage (20% max HP)",
     "《爆弾》": "[Bomb]", "MANA回復 +": "MP regen +", "（最大MP2%）": " (2% max MP)", "毒: ": "Poison: ",
     "ダメ（最大HP×1/15）": " dmg (max HP ×1/15)", "火傷: ": "Burn: ", " 《失神》行動不能": " [Stunned] Can't act",
-    "マジックバリア！ 魔法を無効化し ": "Magic Barrier! Nullified the magic and reflected ", " 反射！": "!", "反撃！ ": "Counter! ",
+    "マジックバリア！ 魔法を無効化し ": "Magic Barrier! Nullified the magic and reflected ", " 反射！": "!", "敵の反撃！ ": "Enemy counter! ", "反撃！ ": "Counter! ",
     "プレイヤー": "Player", " を倒した！": " defeated!", "G を手に入れた": "G gained", "ボス撃破：HP/MPが全回復した": "Boss defeated: HP/MP fully restored",
     "《戦利品》": "[Loot] ", "《店の灯》地下商人の小部屋を見つけた": "[Shop] Found the Underground Merchant's Den",
     "《道具》今は使えない": "[Item] Can't use that now", "《道具》その道具はない": "[Item] You don't have that",
@@ -307,7 +307,7 @@
     "背水：HPが2割以下のときATK+15%": "Last Stand: ATK +15% while HP is 20% or less",
     "万全：HPが満タンのとき魔法ダメージ+10%": "Full Focus: magic damage +10% while HP is full",
     "身軽：リールのコスト上限+2": "Nimble: reel cost limit +2",
-    "加護：戦闘に勝つたびHP+5%": "Blessing: +5% HP after each won battle",
+    "加護：勝つたび最大HPの5%回復": "Blessing: heal 5% of max HP after each won battle",
     "戦士の背水：HPが2割以下のあいだ ATK+15%。": "Warrior's Last Stand: ATK +15% while HP is 20% or less.",
     "魔導士の万全：HPが満タンのあいだ 魔法ダメージ+10%。": "Mage's Full Focus: magic damage +10% while HP is full.",
     "背水": "Last Stand", "万全": "Full Focus", "レア2までモード": "Rare ≤2 Mode", "・レア2まで": " · Rare ≤2",
@@ -331,6 +331,14 @@
     "記録を受けつけられませんでした（": "The record was rejected (", "ランキングにつながりません": "Can't reach the ranking",
     "コイン": " coins",
 
+    // 対戦（2026-12-11、js/05c-arena.js）
+    "対戦に登録しました。タイトルの「対戦」で戦えます": "Registered for Versus. Play it from Versus on the title screen",
+    "このキャラとリールを対戦に登録すると、ほかの人と戦えます（名前はランキングの欄のもの）": "Register this character and reel for Versus to battle other players (uses the name from the ranking box)",
+    "まだ対戦に使えるキャラがいません。冒険が終わったとき（クリアでもゲームオーバーでも）の画面で「対戦に登録」を押すと、そのキャラで戦えます。": "You have no fighter yet. When a run ends (cleared or game over), press \"Register for Versus\" on the result screen to fight with that character.",
+    "ほかの人のキャラとリールと戦う": "Battle other players' characters and reels", "踏破": "Cleared", "対戦に登録": "Register for Versus", "対戦につながりません": "Can't reach Versus",
+    "自分のキャラ": "Your fighter", "相手をえらぶ": "Choose an opponent", "相手がまだいません": "No opponents yet", "もう一度戦う": "Fight again", "ほかの相手": "Other opponents",
+    "勝利！": "Victory!", "敗北…": "Defeat...", "戦う": "Fight", "更新": "Refresh", "対戦": "Versus",
+
     // コードの中で \uXXXX と書かれている文
     "会心の一撃！ ": "Critical hit! ", "物×": "Phys×", "魔×": "Mag×", "次物理×0.7": "Next phys ×0.7",
     "▶ あなたのターン — リールをタップ！": "▶ Your turn: tap the reel!", "敵のターン — リール回転中…": "Enemy turn: reel spinning...",
@@ -345,6 +353,7 @@
   // 語順を入れかえる必要がある文（先に当てる）
   var PATTERNS = [
     [/^(.+?)の(武勇|魔導|技巧|信仰|成長)が高まった：/, function (m, who, kind) { return tr(who) + "'s " + tr(kind) + " rose: "; }],
+    [/^(\d+)勝(\d+)敗$/, function (m, w, l) { return w + "W " + l + "L"; }],
     [/^突破 (\d+)階$/, function (m, n) { return "Floors cleared: " + n; }],
     [/（いま×([\d.]+)）/, function (m, n) { return " (now ×" + n + ")"; }],
     [/死神の宣告：あと(\d+)ターン/, function (m, n) { return "Death Sentence: " + n + " turns left"; }],

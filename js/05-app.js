@@ -1267,13 +1267,13 @@ const JOB_TRAITS = {
     warrior: "背水：HPが2割以下のときATK+15%",
     mage: "万全：HPが満タンのとき魔法ダメージ+10%",
     rogue: "身軽：リールのコスト上限+2",
-    paladin: "加護：戦闘に勝つたびHP+5%",
+    paladin: "加護：勝つたび最大HPの5%回復",
 };
 const JOBS = [
-    { id: "warrior", name: "戦士", emoji: "戦", hp: 116, atk: 18, mag: 6, def: 12, mp: 20, role: "物理バランス型", desc: "攻撃と防御が安定。初心者向け" },
-    { id: "mage", name: "魔導士", emoji: "魔", hp: 114, atk: 7, mag: 19, def: 9, mp: 84, role: "魔法バランス型", desc: "魔法火力が高めで、打たれ強さも備える" },
+    { id: "warrior", name: "戦士", emoji: "戦", hp: 117, atk: 18, mag: 6, def: 13, mp: 20, role: "物理バランス型", desc: "攻撃と防御が安定。初心者向け" },
+    { id: "mage", name: "魔導士", emoji: "魔", hp: 114, atk: 7, mag: 19, def: 10, mp: 84, role: "魔法バランス型", desc: "魔法火力が高めで、打たれ強さも備える" },
     { id: "rogue", name: "盗賊", emoji: "斬", hp: 112, atk: 21, mag: 8, def: 10, mp: 35, role: "連撃・妨害型", desc: "連続攻撃・砂かけ・受け流しで戦う" },
-    { id: "paladin", name: "聖騎士", emoji: "守", hp: 115, atk: 14, mag: 13, def: 13, mp: 55, role: "防御・回復型", desc: "回復と防御で長期戦に強い" },
+    { id: "paladin", name: "聖騎士", emoji: "守", hp: 116, atk: 14, mag: 13, def: 13, mp: 55, role: "防御・回復型", desc: "回復と防御で長期戦に強い" },
 ];
 // ── 敵専用技定義 ─────────────────────────────────────────────────────────────
 // etype: phys/mag/mixed/multihit/heal/guard/counter/powerguard/debuffP/buffE/miss
@@ -1636,6 +1636,10 @@ function tuneEnemyForFloor(enemy, floor) {
         e.mag = Math.round(e.mag * 1.1);
     }
     if (f >= 21) {
+        e.hp = Math.round(e.hp * 1.1);
+    }
+    // 2026-12-11 30階のボス（魔王ダルクロス・終焉竜アグニール・虚無王ノクス）のHPをさらに ×1.1
+    if (f === 30 && e.isBoss) {
         e.hp = Math.round(e.hp * 1.1);
     }
     return e;
@@ -2487,7 +2491,7 @@ const FileBGM = (() => {
     function play() { try { const p = a.play(); if (p && p.catch) p.catch(() => { }); } catch (e) { } }
     SoundPack.url(DIR + FILES.select);   // タイトルの曲は先に読んでおく
     function keyFor(phase, floor) {
-        if (phase === "title" || phase === "jobSelect" || phase === "dead" || phase === "clear" || phase === "ranking")
+        if (phase === "title" || phase === "jobSelect" || phase === "dead" || phase === "clear" || phase === "ranking" || phase === "arena" || phase === "arenaResult")
             return "select";
         const f = floor || 1;
         if (f <= 9) return "f1";
@@ -2653,7 +2657,38 @@ function App() {
     GAME_SPEED.active = phase === "battle";
     const toggleSpeed = () => { const on = !speed2; setSpeed2(on); try { localStorage.setItem("dungeonSpeed", on ? "2" : "1"); } catch (e) { } SE.sys("tap"); };
     const [lowRareNext, setLowRareNext] = useState(false); // 2026-12-10 レア2までモードで始めるか
-    const [rankBack, setRankBack] = useState(null); // 2026-12-10 結果画面から開いたランキングの戻り先
+    const [rankBack, setRankBack] = useState(null);
+    // 2026-12-11 対戦（js/05c-arena.js）：arenaRef が入っている間の戦闘は対戦。勝ち負けは arenaFinish へ
+    const arenaRef = useRef(null);
+    // 対戦の相手だけが使う状態（プレイヤーの nxtMag・aftKiai などにあたるもの）と、相手からこちらへの「次の攻撃×」
+    const [gNxtMag, setGNxtMag] = useState(1);
+    const [gAftKiai, setGAftKiai] = useState(false);
+    const [gHealReduce, setGHealReduce] = useState({ mult: 1, turns: 0 });
+    const [gMagBarrier, setGMagBarrier] = useState(false);
+    const [gBerserk, setGBerserk] = useState(0);
+    const [hNxtAtk, setHNxtAtk] = useState(1);
+    const gFrenzyRef = useRef(null);
+    const gNoGuard = false;
+    const gNoop = () => { };
+    const [arenaRes, setArenaRes] = useState(null);
+    function startArena(mine, opp) {
+        arenaRef.current = { mine, opp, done: false };
+        SE.unlock(); FileBGM.unlock(); FileBGM.resume();
+        setPlayer(arenaFighter(mine));
+        setFloor(30); setShopData(null); setRewardData(null); setLog([]);
+        setGNxtMag(1); setGAftKiai(false); setGHealReduce({ mult: 1, turns: 0 }); setGMagBarrier(false); setGBerserk(0); setHNxtAtk(1); setEnemyLastMove(null);
+        startBattle(arenaGhost(opp));
+    }
+    function arenaFinish(win) {
+        const a = arenaRef.current;
+        if (!a || a.done) return;
+        a.done = true;
+        setEnemy(null);
+        setArenaRes({ win, mine: a.mine, opp: a.opp, n: Date.now() });
+        if (win) SE.sys("victory");
+        setPhase("arenaResult");
+    }
+    function toDeadOrArena() { if (arenaRef.current) arenaFinish(false); else setPhase("dead"); } // 2026-12-10 結果画面から開いたランキングの戻り先
     useEffect(() => {
         if ((phase === "dead" || phase === "clear") && player && !coinAwardedRef.current) {
             coinAwardedRef.current = true;
@@ -2802,8 +2837,8 @@ function App() {
         setLog([]);
         setPhase("explore");
     }
-    function startBattle() {
-        const eBase = getEnemyForFloor(floor);
+    function startBattle(eOverride) {
+        const eBase = (eOverride && eOverride.arena) ? eOverride : getEnemyForFloor(floor);
         const e = { ...eBase, maxHp: eBase.hp, hp: eBase.hp };
         setEnemy(e);
         setEPoison(0);
@@ -2889,6 +2924,22 @@ function App() {
         setLockedMove(null);
         let np = { ...player };
         let ne = { ...enemy };
+        // 2026-12-11 対戦：行動のたびに MP を最大MPの2%回復（ふつうは敵の番に回復する）
+        if (arenaRef.current) { const mg = Math.max(1, Math.round((np.maxMp || 0) * 0.02)); np.mp = Math.min(np.maxMp || 0, (np.mp || 0) + mg); }
+        // 2026-12-11 対戦：相手のトラップリールの爆弾を踏んだ → 最大HPの20%ダメージ
+        if (slot && slot.etype === "ebomb") {
+            const bd = Math.max(1, Math.round(np.maxHp * 0.2));
+            np.hp -= bd;
+            addLog("爆弾を踏んだ！ " + bd + "ダメージ（最大HP20%）", "#ff8a3a");
+            doFlash("《爆弾》" + bd, "#ff8a3a", { side: "player" });
+            SE.sys("hurt");
+            setShakeP(true);
+            setTimeout(() => setShakeP(false), 380);
+            if (np.hp <= 0) { np.hp = 0; setPlayer(np); SE.sys("dead"); setTimeout(() => toDeadOrArena(), 900); return; }
+            setPlayer(np);
+            setTimeout(() => setTurn("enemySpin"), 1100);
+            return;
+        }
         const playerHealFactor = (pHealReduce && pHealReduce.turns > 0) ? (pHealReduce.mult || 1) : 1;
         const playerHeal = (amount) => Math.max(0, Math.round(amount * playerHealFactor));
         // 癒しの祈祷（g06）：毎ターンHP10%回復（3ターン）
@@ -2936,7 +2987,7 @@ function App() {
                     setPlayer(np);
                     SE.sys("dead");
                     addLog("死亡…", "#f44");
-                    setTimeout(() => setPhase("dead"), 900);
+                    setTimeout(() => toDeadOrArena(), 900);
                     return;
                 }
             }
@@ -2959,7 +3010,7 @@ function App() {
                     setPlayer(np);
                     SE.sys("dead");
                     addLog("死亡…", "#f44");
-                    setTimeout(() => setPhase("dead"), 900);
+                    setTimeout(() => toDeadOrArena(), 900);
                     return;
                 }
             }
@@ -2986,17 +3037,20 @@ function App() {
         const critRate = 0.01;
         const rollCrit = (d) => { if (d > 0 && Math.random() < critRate) { critHit = true; return d * 2; } return d; };
         // 物理ダメ計算（敵ガード考慮）
-        const getEGuardMult = () => { const ty = eDefStance === null || eDefStance === void 0 ? void 0 : eDefStance.type; return (ty === "guard" || ty === "counter") ? eDefStance.mult : 1; }; // 2026-12-10 受け流し（counter）も軽減
+        const getEGuardMult = () => { const ty = eDefStance === null || eDefStance === void 0 ? void 0 : eDefStance.type; return (ty === "guard" || ty === "counter") ? (eDefStance.mult ?? eDefStance.dmg ?? 1) : 1; }; // 2026-12-10 受け流し（counter）も軽減
         const phys = (mult, halfDef = false, useNext = true, noGuard = false) => {
-            const m = mult * (useNext ? nxtPhys : 1);
+            const m = mult * (useNext ? nxtPhys : 1) * (arenaRef.current ? hNxtAtk : 1);
             const raw = calcDmg(atkEff * m, halfDef ? eDefEff * 0.5 : eDefEff);
             return rollCrit(applyEnemyAffinityDamage(Math.round(raw * (noGuard ? 1 : getEGuardMult())), slot, ne));
         };
         // 魔法ダメ計算（魔法はDEFを半分で計算）
+        let barrierHit = false;
         const mag = (mult, noDef = false, useNext = true) => {
-            const m = mult * (useNext ? nxtMag : 1);
+            const m = mult * (useNext ? nxtMag : 1) * (arenaRef.current ? hNxtAtk : 1);
             const raw = calcDmg(magEff * m, noDef ? 0 : eDefEff * 0.5);
-            return rollCrit(applyEnemyAffinityDamage(Math.round(raw * getEGuardMult() * (mageFull ? 1.1 : 1)), slot, ne));
+            const d = rollCrit(applyEnemyAffinityDamage(Math.round(raw * getEGuardMult() * (mageFull ? 1.1 : 1)), slot, ne));
+            if (arenaRef.current && gMagBarrier && !barrierHit && d > 0) { barrierHit = true; const rf = Math.max(1, Math.round(d * 0.5)); np.hp -= rf; addLog("マジックバリア！ 魔法を防いで " + rf + " はね返した", "#8ef"); return 0; }
+            return d;
         };
         // 魔法攻撃のMP消費。MP不足時は通常攻撃に切り替える。
         // 2026-12-10 MP消費は最大MPの割合でなく決まった数に（前は m05 0.05 … m45 0.22 の割合）
@@ -3031,7 +3085,7 @@ function App() {
         let newNxtMag = nxtMag;
         let newAftKiai = aftKiai;
         // 敵デバフも同様に毎ラウンド減算し、0で解除する（永続化バグの修正）
-        let newEDebuff = eDebuff.turns > 0
+        let newEDebuff = (eDebuff.turns > 0 && !arenaRef.current)
             ? { ...eDebuff, turns: eDebuff.turns - 1, ...(eDebuff.turns === 1 ? { atk: 1, mag: 1, def: 1 } : {}) }
             : eDebuff;
         let newEPoison = ePoison;
@@ -3738,6 +3792,7 @@ function App() {
         }
         setEDebuff(newEDebuff);
         setENxtAtk(newENxtAtk);
+        if (arenaRef.current) { setHNxtAtk(1); if (barrierHit) setGMagBarrier(false); }
         setEPoison(newEPoison);
         setEBurn(newEBurn);
         setEStun(newEStun);
@@ -3748,9 +3803,9 @@ function App() {
             });
         }
         // 2026-12-10 敵の受け流し：魔法以外の攻撃を受けたら ATK×ctrMult で反撃（破魔撃・浄化で解除したときは出ない）
-        if (eDefStance && eDefStance.type === "counter" && !eStanceBroken && dmg > 0 && slot.type !== "mag" && ne.hp > 0 && (eDefStance.ctrMult || 0) > 0) {
+        if (eDefStance && eDefStance.type === "counter" && !eStanceBroken && dmg > 0 && slot.type !== "mag" && ne.hp > 0 && (eDefStance.ctrMult ?? eDefStance.atk ?? 0) > 0) {
             const pGuard = defStance ? (typeof defStance.mult === "number" ? defStance.mult : (typeof defStance.dmg === "number" ? defStance.dmg : 1)) : 1;
-            const eCtr = Math.max(1, Math.round(calcDmg(ne.atk * eDefStance.ctrMult * ((eDebuff && eDebuff.atk) || 1), np.def * ((newPBuff && newPBuff.def) || 1)) * pGuard));
+            const eCtr = Math.max(1, Math.round(calcDmg(ne.atk * (eDefStance.ctrMult ?? eDefStance.atk ?? 0) * ((eDebuff && eDebuff.atk) || 1), np.def * ((newPBuff && newPBuff.def) || 1)) * pGuard));
             np.hp -= eCtr;
             addLog("敵の反撃！ " + eCtr + "ダメ", "#f88");
             doFlash("反 " + eCtr + "!", "#f88", { side: "player" });
@@ -3773,7 +3828,7 @@ function App() {
                 setPlayer(np);
                 SE.sys("dead");
                 addLog("力尽きた…", "#f44");
-                setTimeout(() => setPhase("dead"), 900);
+                setTimeout(() => toDeadOrArena(), 900);
                 return;
             }
         }
@@ -3800,8 +3855,945 @@ function App() {
             setBerserkTurns(t => Math.max(0, t - 1));
         setTimeout(() => setTurn("enemySpin"), 1100);
     }
+    function doGhostSkill(slot) { // 2026-12-11 対戦の相手の番：doPlayerSkill を自分と相手を入れかえて写したもの（arena_patch2.js が作る）
+        setTurn("resolving");
+        setLockedMove(null);
+        let np = { ...enemy };
+        let ne = { ...player };
+        // 2026-12-11 対戦：行動のたびに MP を最大MPの2%回復（ふつうは敵の番に回復する）
+        if (arenaRef.current) { const mg = Math.max(1, Math.round((np.maxMp || 0) * 0.02)); np.mp = Math.min(np.maxMp || 0, (np.mp || 0) + mg); }
+        // 2026-12-11 対戦：相手のトラップリールの爆弾を踏んだ → 最大HPの20%ダメージ
+        if (slot && slot.etype === "ebomb") {
+            const bd = Math.max(1, Math.round(np.maxHp * 0.2));
+            np.hp -= bd;
+            addLog("爆弾を踏んだ！ " + bd + "ダメージ（最大HP20%）", "#ff8a3a");
+            doFlash("《爆弾》" + bd, "#ff8a3a", { side: "enemy" });
+            SE.sys("hurt");
+            setShakeE(true);
+            setTimeout(() => setShakeE(false), 380);
+            if (np.hp <= 0) { np.hp = 0; setEnemy(np); SE.sys("dead"); setTimeout(() => arenaFinish(true), 900); return; }
+            setEnemy(np);
+            setTimeout(() => setTurn("playerSpin"), 1100);
+            return;
+        }
+        const playerHealFactor = (gHealReduce && gHealReduce.turns > 0) ? (gHealReduce.mult || 1) : 1;
+        const playerHeal = (amount) => Math.max(0, Math.round(amount * playerHealFactor));
+        // 癒しの祈祷（g06）：毎ターンHP10%回復（3ターン）
+        if (np.regenTurns > 0) {
+            const rg = Math.max(1, Math.round(np.maxHp * 0.1));
+            np.hp = Math.min(np.maxHp, np.hp + rg);
+            np.regenTurns -= 1;
+            addLog("癒しの祈祷: HP+" + rg + "（あと" + np.regenTurns + "T）", "#f9a");
+        }
+        // 英雄の軍勢（g21）：3ターン経過でリールを元に戻す
+        if (np.heroTurns > 0) {
+            np.heroTurns -= 1;
+            if (np.heroTurns <= 0 && np.heroReel) {
+                np.reel = np.heroReel.map(s => ({ ...s }));
+                np.heroReel = null;
+                addLog("英雄の軍勢が終了：リールが元に戻った", "#ffd");
+            }
+        }
+        // 死神の宣告：カウントダウンし、0で敵即死（ボスは無効）
+        if (ne.deathMark > 0 && !ne.isBoss) {
+            ne.deathMark -= 1;
+            if (ne.deathMark <= 0) {
+                ne.hp = 0;
+                addLog("死神の宣告が発動！ " + ne.name + " は死んだ", "#c5f");
+            }
+            else {
+                addLog("死神の宣告：あと" + ne.deathMark + "ターン", "#c5f");
+            }
+        }
+        // プレイヤー毒DoT（最大HP×1/15）
+        if (ePoison > 0) {
+            const pd = Math.max(1, Math.round(np.maxHp / 15));
+            np.hp -= pd;
+            setEPoison(pp => Math.max(0, pp - 1));
+            addLog("毒: 相手に " + pd + "ダメ", "#9f9");
+            if (np.hp <= 0) {
+                if (hasItemId(np, "phoenix_feather")) {
+                    np.hp = Math.max(1, Math.round(np.maxHp * 0.5));
+                    np.reel = reelWithOneMiss(np.reel);
+                    np.inventory = removeOneItemId(np, "phoenix_feather");
+                    addLog("不死鳥の羽！ HP" + np.hp + "で復活", "#ff8a4a");
+                }
+                else {
+                    np.hp = 0;
+                    setEnemy(np);
+                    SE.sys("dead");
+                    addLog("死亡…", "#f44");
+                    setTimeout(() => arenaFinish(true), 900);
+                    return;
+                }
+            }
+        }
+        // プレイヤー火傷DoT
+        if (eBurn > 0) {
+            const bd = Math.round(np.maxHp * 0.05);
+            np.hp -= bd;
+            setEBurn(pb => Math.max(0, pb - 1));
+            addLog("火傷: 相手に " + bd + "ダメ", "#f94");
+            if (np.hp <= 0) {
+                if (hasItemId(np, "phoenix_feather")) {
+                    np.hp = Math.max(1, Math.round(np.maxHp * 0.5));
+                    np.reel = reelWithOneMiss(np.reel);
+                    np.inventory = removeOneItemId(np, "phoenix_feather");
+                    addLog("不死鳥の羽！ HP" + np.hp + "で復活", "#ff8a4a");
+                }
+                else {
+                    np.hp = 0;
+                    setEnemy(np);
+                    SE.sys("dead");
+                    addLog("死亡…", "#f44");
+                    setTimeout(() => arenaFinish(true), 900);
+                    return;
+                }
+            }
+        }
+        // プレイヤースタン
+        if (eStun) {
+            setEStun(false);
+            if (Math.random() < 0.5) {
+                addLog("スタン！ 行動不能", "#c5f");
+                doFlash("《失神》行動不能", "#c5f");
+                setTurn("resolving");
+                setTimeout(() => setTurn("playerSpin"), 1000);
+                return;
+            }
+        }
+        // バフ計算
+        const warriorLow = np.id === "warrior" && np.hp <= np.maxHp * 0.2; // 戦士の背水
+        const atkEff = np.atk * eDebuff.atk * (gAftKiai ? 0.7 : 1) * (warriorLow ? 1.15 : 1);
+        const magEff = np.mag * eDebuff.mag;
+        const mageFull = np.id === "mage" && np.hp >= np.maxHp; // 魔導士の万全
+        const eDefEff = ne.def * pBuff.def * (gNoGuard ? 1.8 : 1);
+        // 2026-12-10 会心の一撃：こちらの攻撃は 1% でダメージ2倍（phys / mag を通るダメージすべて）
+        let critHit = false;
+        const critRate = 0.01;
+        const rollCrit = (d) => { if (d > 0 && Math.random() < critRate) { critHit = true; return d * 2; } return d; };
+        // 物理ダメ計算（敵ガード考慮）
+        const getEGuardMult = () => { const ty = defStance === null || defStance === void 0 ? void 0 : defStance.type; return (ty === "guard" || ty === "counter") ? (defStance.mult ?? defStance.dmg ?? 1) : 1; }; // 2026-12-10 受け流し（counter）も軽減
+        const phys = (mult, halfDef = false, useNext = true, noGuard = false) => {
+            const m = mult * (useNext ? eNextAtkBuff : 1) * (arenaRef.current ? eNxtAtk : 1);
+            const raw = calcDmg(atkEff * m, halfDef ? eDefEff * 0.5 : eDefEff);
+            return rollCrit(applyEnemyAffinityDamage(Math.round(raw * (noGuard ? 1 : getEGuardMult())), slot, ne));
+        };
+        // 魔法ダメ計算（魔法はDEFを半分で計算）
+        let barrierHit = false;
+        const mag = (mult, noDef = false, useNext = true) => {
+            const m = mult * (useNext ? gNxtMag : 1) * (arenaRef.current ? eNxtAtk : 1);
+            const raw = calcDmg(magEff * m, noDef ? 0 : eDefEff * 0.5);
+            const d = rollCrit(applyEnemyAffinityDamage(Math.round(raw * getEGuardMult() * (mageFull ? 1.1 : 1)), slot, ne));
+            if (arenaRef.current && magBarrier && !barrierHit && d > 0) { barrierHit = true; const rf = Math.max(1, Math.round(d * 0.5)); np.hp -= rf; addLog("マジックバリア！ 魔法を防いで " + rf + " はね返した", "#8ef"); return 0; }
+            return d;
+        };
+        // 魔法攻撃のMP消費。MP不足時は通常攻撃に切り替える。
+        // 2026-12-10 MP消費は最大MPの割合でなく決まった数に（前は m05 0.05 … m45 0.22 の割合）
+        const magicMpCosts = {
+            m05: 4, m06: 4, m07: 4, m08: 6,
+            m21: 12, m22: 12, m23: 14, m24: 12, m25: 14, m26: 18,
+            m41: 32, m42: 29, m43: 32, m44: 32, m45: 39, m46: 34,
+            m53: 13,
+            g04: 9, g07: 9, g17: 9, g21: 7, // ガチャ技も MP が足りないときは通常攻撃
+        };
+        const trySpendMagicMp = (emoji) => {
+            const mpCost = slot.id === "g13" ? Math.max(1, Math.round(np.maxMp * 0.25)) : (magicMpCosts[slot.id] || 1); // 魔力解放斬だけは最大MPの25%
+            if (np.mp < mpCost) {
+                dmg = phys(1.0);
+                ne.hp -= dmg;
+                logMsg = emoji + " MP不足！ 通常攻撃 " + dmg + "ダメ";
+                logColor = "#f88";
+                doShake = true;
+                return null;
+            }
+            np.mp = Math.max(0, np.mp - mpCost);
+            return mpCost;
+        };
+        // ガードを使った場合はリセット
+        const consumeEGuard = () => { if ((defStance === null || defStance === void 0 ? void 0 : defStance.type) === "guard")
+            setDefStance(null); };
+        // バフ・デバフのターン経過（1ラウンド＝プレイヤー行動時に1回だけ減算）
+        let newEDebuff = eDebuff.turns > 0
+            ? { ...eDebuff, turns: eDebuff.turns - 1, ...(eDebuff.turns === 1 ? { atk: 1, mag: 1, def: 1 } : {}) }
+            : eDebuff;
+        let newNxtPhys = eNextAtkBuff;
+        let newNxtMag = gNxtMag;
+        let newAftKiai = gAftKiai;
+        // 敵デバフも同様に毎ラウンド減算し、0で解除する（永続化バグの修正）
+        let newPBuff = (pBuff.turns > 0 && !arenaRef.current)
+            ? { ...pBuff, turns: pBuff.turns - 1, ...(pBuff.turns === 1 ? { atk: 1, mag: 1, def: 1 } : {}) }
+            : pBuff;
+        let newEPoison = pPoison;
+        let newEBurn = pBurn;
+        let newEStun = false;
+        let newENxtAtk = 1;
+        let newDefStance = null;
+        let dmg = 0;
+        let healed = 0;
+        let logMsg = "";
+        let logColor = "#ffd";
+        let doShake = false;
+        let eStanceBroken = false; // 破魔撃・浄化で敵のガードを消したとき（下のターン減算で上書きしない）
+        const eIsGuarding = !!defStance && (defStance.type === "counter" || (defStance.mult ?? 1) < 1);
+        switch (slot.id) {
+            // ─── レア度1 物理 ───
+            case "m01": // 小斬り
+                dmg = phys(0.8);
+                ne.hp -= dmg;
+                logMsg = "小斬り！ " + dmg + "ダメ";
+                logColor = "#f77";
+                doShake = true;
+                newNxtPhys = 1;
+                break;
+            case "m02": // 打撃
+                dmg = phys(1.0);
+                ne.hp -= dmg;
+                logMsg = "打撃！ " + dmg + "ダメ";
+                logColor = "#f55";
+                doShake = true;
+                newNxtPhys = 1;
+                break;
+            case "m03": // けものの爪
+                dmg = phys(1.2);
+                ne.hp -= dmg;
+                logMsg = "けものの爪！ " + dmg + "ダメ";
+                logColor = "#fa5";
+                doShake = true;
+                newNxtPhys = 1;
+                break;
+            case "m04": { // 連続突き ATK×0.55×2 DEF半無視（2026-12-10 前は0.5×2で後半ほぼ0ダメ）
+                const d1 = phys(0.55, true);
+                const d2 = phys(0.55, true);
+                ne.hp -= (d1 + d2);
+                dmg = d1 + d2;
+                logMsg = "連続突き！ " + d1 + "+" + d2 + "=" + dmg + "ダメ";
+                logColor = "#ff6";
+                doShake = true;
+                newNxtPhys = 1;
+                break;
+            }
+            // ─── レア度1 魔法 ───
+            case "m05": { // 火花 MAG×1.0 MP5%消費
+                const mpCost = trySpendMagicMp("火");
+                if (mpCost == null) {
+                    newNxtMag = 1;
+                    break;
+                }
+                dmg = mag(1.2);
+                ne.hp -= dmg;
+                logMsg = "火花！ " + dmg + "ダメ（MP" + mpCost + "消費）";
+                logColor = "#f94";
+                doShake = true;
+                newNxtMag = 1;
+                break;
+            }
+            case "m06": { // 風刃 MAG×1.1 MP5%消費
+                const mpCost = trySpendMagicMp("風");
+                if (mpCost == null) {
+                    newNxtMag = 1;
+                    break;
+                }
+                dmg = mag(1.3);
+                ne.hp -= dmg;
+                logMsg = "風刃！ " + dmg + "ダメ（MP" + mpCost + "消費）";
+                logColor = "#8ef";
+                doShake = true;
+                newNxtMag = 1;
+                break;
+            }
+            case "m07": { // 水弾 MAG×0.9 MP5%消費 30%で次敵ATK×0.9
+                const mpCost = trySpendMagicMp("水");
+                if (mpCost == null) {
+                    newNxtMag = 1;
+                    break;
+                }
+                dmg = mag(1.1);
+                ne.hp -= dmg;
+                if (Math.random() < 0.3) {
+                    newENxtAtk = 0.9;
+                    logMsg = "水弾！ " + dmg + "ダメ＋次敵ATK×0.9（MP" + mpCost + "消費）";
+                    logColor = "#48f";
+                }
+                else {
+                    logMsg = "水弾！ " + dmg + "ダメ（MP" + mpCost + "消費）";
+                    logColor = "#48f";
+                }
+                doShake = true;
+                newNxtMag = 1;
+                break;
+            }
+            case "m08": { // 土針 MAG×0.8 MP6%消費 DEF50%無視
+                const mpCost = trySpendMagicMp("土");
+                if (mpCost == null) {
+                    newNxtMag = 1;
+                    break;
+                }
+                dmg = mag(1.0, true);
+                ne.hp -= dmg;
+                logMsg = "土針！ " + dmg + "ダメ（DEF半無視／MP" + mpCost + "消費）";
+                logColor = "#a84";
+                doShake = true;
+                newNxtMag = 1;
+                break;
+            }
+            case "m09": // 毒針 ATK×0.7 30%毒2T
+                dmg = phys(0.7);
+                ne.hp -= dmg;
+                if (Math.random() < 0.3) {
+                    newEPoison = Math.max(newEPoison, 2);
+                    logMsg = "毒針！ " + dmg + "ダメ＋毒2T！";
+                    logColor = "#9f9";
+                }
+                else {
+                    logMsg = "毒針！ " + dmg + "ダメ";
+                    logColor = "#9f9";
+                }
+                newNxtPhys = 1;
+                doShake = true;
+                break;
+            case "m10": // 砂かけ ATK×0.7 50%で次敵ATK×0.7
+                dmg = phys(0.7);
+                ne.hp -= dmg;
+                if (Math.random() < 0.5) {
+                    newENxtAtk = 0.7;
+                    logMsg = "砂かけ！ " + dmg + "ダメ＋次敵ATK×0.7";
+                    logColor = "#ca8";
+                }
+                else {
+                    logMsg = "砂かけ！ " + dmg + "ダメ";
+                    logColor = "#ca8";
+                }
+                newNxtPhys = 1;
+                doShake = true;
+                break;
+            case "m11": // 身構え 被ダメ30%軽減
+                newDefStance = { type: "guard", mult: 0.7, turns: 3 };
+                logMsg = "身構え！ 被ダメ30%軽減を3ターン";
+                logColor = "#48f";
+                break;
+            case "m12": // 応急手当 HP+15%
+                healed = playerHeal(np.maxHp * 0.15);
+                np.hp = Math.min(np.maxHp, np.hp + healed);
+                logMsg = "応急手当！ HP+" + healed + "回復";
+                logColor = "#f9a";
+                break;
+            case "m13": // ためる 次物理×1.7
+                newNxtPhys = eNextAtkBuff * 1.7;
+                logMsg = "ためる！ 次の物理技×" + newNxtPhys.toFixed(2);
+                logColor = "#ff6";
+                break;
+            case "m14": // 魔力補給 MP+30%
+                healed = Math.round(np.maxMp * 0.3);
+                np.mp = Math.min(np.maxMp, np.mp + healed);
+                logMsg = "魔力補給！ MP+" + healed + "回復";
+                logColor = "#48f";
+                break;
+            case "m15": // 受け流し 被ダメ20%軽減+ATK×0.4反撃
+                newDefStance = { type: "counter", dmg: 0.8, atk: 0.6, turns: 3 }; // 2026-12-10 反撃0.4→0.6・コスト2→1
+                logMsg = "受け流し！ 攻撃を流して反撃を3ターン";
+                logColor = "#8ef";
+                break;
+            // ─── レア度2 物理 ───
+            case "m16": // 強斬り
+                dmg = phys(1.6);
+                ne.hp -= dmg;
+                logMsg = "強斬り！ " + dmg + "ダメ";
+                logColor = "#f44";
+                doShake = true;
+                newNxtPhys = 1;
+                break;
+            case "m17": // 貫通突き DEF50%無視
+                dmg = phys(1.3, true);
+                ne.hp -= dmg;
+                logMsg = "貫通突き！ " + dmg + "ダメ（DEF半無視）";
+                logColor = "#f77";
+                doShake = true;
+                newNxtPhys = 1;
+                break;
+            case "m18": // 鎧砕き ATK×1.2+敵DEF×0.8 2T
+                dmg = phys(1.2);
+                ne.hp -= dmg;
+                newPBuff = { ...pBuff, def: pBuff.def * 0.8, turns: Math.max(pBuff.turns, 3) };
+                logMsg = "鎧砕き！ " + dmg + "ダメ＋敵DEF3T×0.8";
+                logColor = "#fa0";
+                doShake = true;
+                newNxtPhys = 1;
+                break;
+            case "m19": // 狂気の刃 ATK×2.4 自HP×0.1ダメ
+                dmg = phys(2.4);
+                ne.hp -= dmg;
+                {
+                    const self = Math.round(np.maxHp * 0.1);
+                    np.hp -= self;
+                    logMsg = "狂気の刃！ " + dmg + "ダメ（自" + self + "ダメ）";
+                    logColor = "#f55";
+                    doShake = true;
+                }
+                newNxtPhys = 1;
+                break;
+            case "m20": // 生命変換 ATK×2.4 自HP×0.15消費
+                {
+                    const cost = Math.round(np.maxHp * 0.15);
+                    if (np.hp <= cost) {
+                        logMsg = "HP不足で失敗！";
+                        logColor = "#f88";
+                    }
+                    else {
+                        np.hp -= cost;
+                        dmg = phys(2.4);
+                        ne.hp -= dmg;
+                        logMsg = "生命変換！ " + dmg + "ダメ（自HP" + cost + "消費）";
+                        logColor = "#c8f";
+                        doShake = true;
+                    }
+                }
+                newNxtPhys = 1;
+                break;
+            // ─── レア度2 魔法 ───
+            case "m21": { // 火炎弾 MAG×1.65 MP10%消費 30%火傷2T
+                const mpCost = trySpendMagicMp("炎");
+                if (mpCost == null) {
+                    newNxtMag = 1;
+                    break;
+                }
+                dmg = mag(1.9);
+                ne.hp -= dmg;
+                if (Math.random() < 0.3) {
+                    newEBurn = Math.max(pBurn, 2);
+                    logMsg = "火炎弾！ " + dmg + "ダメ＋火傷2T！（MP" + mpCost + "消費）";
+                }
+                else {
+                    logMsg = "火炎弾！ " + dmg + "ダメ（MP" + mpCost + "消費）";
+                }
+                logColor = "#f94";
+                doShake = true;
+                newNxtMag = 1;
+                break;
+            }
+            case "m22": { // 氷結弾 MAG×1.55 MP10%消費 30%次敵ATK×0.5
+                const mpCost = trySpendMagicMp("氷");
+                if (mpCost == null) {
+                    newNxtMag = 1;
+                    break;
+                }
+                dmg = mag(1.8);
+                ne.hp -= dmg;
+                if (Math.random() < 0.3) {
+                    newENxtAtk = 0.5;
+                    logMsg = "氷結弾！ " + dmg + "ダメ＋次敵ATK×0.5！（MP" + mpCost + "消費）";
+                }
+                else {
+                    logMsg = "氷結弾！ " + dmg + "ダメ（MP" + mpCost + "消費）";
+                }
+                logColor = "#adf";
+                doShake = true;
+                newNxtMag = 1;
+                break;
+            }
+            case "m23": { // 雷光 MAG×1.55 MP11%消費 30%スタン
+                const mpCost = trySpendMagicMp("雷");
+                if (mpCost == null) {
+                    newNxtMag = 1;
+                    break;
+                }
+                dmg = mag(1.8);
+                ne.hp -= dmg;
+                if (Math.random() < 0.3) {
+                    newEStun = true;
+                    logMsg = "雷光！ " + dmg + "ダメ＋スタン！（MP" + mpCost + "消費）";
+                }
+                else {
+                    logMsg = "雷光！ " + dmg + "ダメ（MP" + mpCost + "消費）";
+                }
+                logColor = "#ff6";
+                doShake = true;
+                newNxtMag = 1;
+                break;
+            }
+            case "m24": { // 闇の矢 MAG×1.45 MP10%消費 ドレイン30%
+                const mpCost = trySpendMagicMp("闇");
+                if (mpCost == null) {
+                    newNxtMag = 1;
+                    break;
+                }
+                dmg = mag(1.7);
+                ne.hp -= dmg;
+                const drain = Math.round(dmg * 0.3);
+                np.hp = Math.min(np.maxHp, np.hp + drain);
+                logMsg = "闇の矢！ " + dmg + "ダメ＋" + drain + "HP吸収（MP" + mpCost + "消費）";
+                logColor = "#a8f";
+                doShake = true;
+                newNxtMag = 1;
+                break;
+            }
+            case "m25": { // 聖なる光 MAG×1.35 MP12%消費+HP+15%
+                const mpCost = trySpendMagicMp("聖");
+                if (mpCost == null) {
+                    newNxtMag = 1;
+                    break;
+                }
+                dmg = mag(1.6);
+                ne.hp -= dmg;
+                healed = playerHeal(np.maxHp * 0.15);
+                np.hp = Math.min(np.maxHp, np.hp + healed);
+                logMsg = "聖なる光！ " + dmg + "ダメ＋HP+" + healed + "（MP" + mpCost + "消費）";
+                logColor = "#ffd";
+                doShake = true;
+                newNxtMag = 1;
+                break;
+            }
+            case "m26": { // 魔力弾 MAG×2.0 MP15%消費
+                const mpCost = trySpendMagicMp("魔");
+                if (mpCost == null) {
+                    newNxtMag = 1;
+                    break;
+                }
+                dmg = mag(2.4);
+                ne.hp -= dmg;
+                logMsg = "魔力弾！ " + dmg + "ダメ（MP" + mpCost + "消費）";
+                logColor = "#c8f";
+                doShake = true;
+                newNxtMag = 1;
+                break;
+            }
+            case "m27": // 呪縛 敵ATK×0.6 3T
+                newPBuff = { ...pBuff, atk: pBuff.atk * 0.6, turns: Math.max(pBuff.turns, 3) };
+                logMsg = "呪縛！ 敵ATK3T×0.6";
+                logColor = "#c5f";
+                break;
+            case "m28": // 鋭い眼光 敵DEF×0.65 3T
+                newPBuff = { ...pBuff, def: pBuff.def * 0.65, turns: Math.max(pBuff.turns, 3) };
+                logMsg = "鋭い眼光！ 敵DEF3T×0.65";
+                logColor = "#ffa";
+                break;
+            case "m29": // 再生 HP+30%
+                healed = playerHeal(np.maxHp * 0.3);
+                np.hp = Math.min(np.maxHp, np.hp + healed);
+                logMsg = "再生！ HP+" + healed + "回復";
+                logColor = "#f9a";
+                break;
+            case "m30": // 集中防御 被ダメ60%軽減
+                newDefStance = { type: "guard", mult: 0.4, turns: 3 };
+                logMsg = "集中防御！ 被ダメ60%軽減を3ターン";
+                logColor = "#48f";
+                break;
+            case "m31": // 反撃の構え 被ダメ40%軽減+ATK×0.8反撃
+                newDefStance = { type: "counter", dmg: 0.6, atk: 0.8, turns: 3 };
+                logMsg = "反撃の構え！ 攻撃を受け流して反撃を3ターン";
+                logColor = "#8ef";
+                break;
+            case "m32": // 魔力集中 次魔法×2.0
+                newNxtMag = gNxtMag * 2.0;
+                logMsg = "魔力集中！ 次の魔法技×" + newNxtMag.toFixed(2);
+                logColor = "#c8f";
+                break;
+            case "m33": // 精神統一 ATK/MAG×1.3 3T
+                newEDebuff = { atk: 1.3, mag: 1.3, def: eDebuff.def, turns: 3 };
+                logMsg = "精神統一！ ATK/MAG×1.3を3ターン";
+                logColor = "#ff6";
+                break;
+            case "m34": // 破魔撃 ATK×1.4（敵強化中は×2.0）
+                {
+                    const eIsBuffed = eIsGuarding || (nxtPhys || 1) > 1; // 2026-12-10 前は使われていない gNoGuard を見ていて×2.0が出なかった
+                    dmg = phys(eIsBuffed ? 2.0 : 1.4, false, true, eIsGuarding);
+                    ne.hp -= dmg;
+                    logMsg = "破魔撃！ " + dmg + "ダメ" + (eIsBuffed ? "（ガード破壊！）" : "");
+                    if (eIsGuarding) { setDefStance(null); eStanceBroken = true; }
+                    if ((nxtPhys || 1) > 1) setNxtPhys(1);
+                    logColor = "#fa0";
+                    doShake = true;
+                }
+                if (gNoGuard)
+                    gNoop(false);
+                newNxtPhys = 1;
+                break;
+            case "m35": // 重圧 ATK×1.0+敵ATK3T×0.7
+                dmg = phys(1.0);
+                ne.hp -= dmg;
+                newPBuff = { ...pBuff, atk: pBuff.atk * 0.7, turns: Math.max(pBuff.turns, 3) };
+                logMsg = "重圧！ " + dmg + "ダメ＋敵ATK3T×0.7";
+                logColor = "#aaa";
+                doShake = true;
+                newNxtPhys = 1;
+                break;
+            // ─── レア度3 物理 ───
+            case "m36": // 必殺斬り ATK×2.8
+                dmg = phys(2.8);
+                ne.hp -= dmg;
+                logMsg = "必殺斬り！ " + dmg + "ダメ";
+                logColor = "#f55";
+                doShake = true;
+                newNxtPhys = 1;
+                break;
+            case "m37": // 渾身撃 ATK×3.2 次自物理×0.7
+                dmg = phys(3.2);
+                ne.hp -= dmg;
+                newAftKiai = true;
+                logMsg = "渾身撃！ " + dmg + "ダメ（次物理×0.7）";
+                logColor = "#fa0";
+                doShake = true;
+                newNxtPhys = 1;
+                break;
+            case "m38": { // 雷鳴連撃 ATK×0.9×4回
+                const hits = [];
+                let tot = 0;
+                for (let i = 0; i < 4; i++) {
+                    const h = phys(0.85, true); // 2026-12-10 0.9×4 → 0.85×4 DEF半無視
+                    hits.push(h);
+                    ne.hp -= h;
+                    tot += h;
+                }
+                dmg = tot;
+                logMsg = "雷鳴連撃！ " + hits.join("+") + "\n=" + tot + "ダメ";
+                logColor = "#ff0";
+                doShake = true;
+                newNxtPhys = 1;
+                break;
+            }
+            case "m39": // 破滅の一撃 ATK×4.0 自HP×0.25ダメ
+                dmg = phys(4.0);
+                ne.hp -= dmg;
+                {
+                    const self = Math.round(np.maxHp * 0.25);
+                    np.hp -= self;
+                    logMsg = "破滅の一撃！ " + dmg + "ダメ（自" + self + "ダメ）";
+                    logColor = "#f44";
+                    doShake = true;
+                }
+                newNxtPhys = 1;
+                break;
+            case "m40": // 魂の解放 ATK×3.8 自HP×0.2消費
+                {
+                    const cost = Math.round(np.maxHp * 0.2);
+                    if (np.hp <= cost) {
+                        logMsg = "HP不足！";
+                        logColor = "#f88";
+                    }
+                    else {
+                        np.hp -= cost;
+                        dmg = phys(3.8);
+                        ne.hp -= dmg;
+                        logMsg = "魂の解放！ " + dmg + "ダメ（HP" + cost + "消費）";
+                        logColor = "#c8f";
+                        doShake = true;
+                    }
+                }
+                newNxtPhys = 1;
+                break;
+            // ─── レア度3 魔法 ───
+            case "m41": { // 黒炎撃 MAG×2.65 MP20%消費 火傷3T
+                const mpCost = trySpendMagicMp("黒炎");
+                if (mpCost == null) {
+                    newNxtMag = 1;
+                    break;
+                }
+                dmg = mag(3.0);
+                ne.hp -= dmg;
+                newEBurn = Math.max(pBurn, 3);
+                logMsg = "黒炎撃！ " + dmg + "ダメ＋火傷3T（敵ATK×0.8／MP" + mpCost + "消費）";
+                logColor = "#f94";
+                doShake = true;
+                newNxtMag = 1;
+                break;
+            }
+            case "m42": { // 氷獄刃 MAG×2.35 MP18%消費 40%次敵ATK×0.5
+                const mpCost = trySpendMagicMp("氷獄");
+                if (mpCost == null) {
+                    newNxtMag = 1;
+                    break;
+                }
+                dmg = mag(2.7);
+                ne.hp -= dmg;
+                if (Math.random() < 0.4) {
+                    newENxtAtk = 0.5;
+                    logMsg = "氷獄刃！ " + dmg + "ダメ＋次敵ATK×0.5！（MP" + mpCost + "消費）";
+                }
+                else {
+                    logMsg = "氷獄刃！ " + dmg + "ダメ（MP" + mpCost + "消費）";
+                }
+                logColor = "#8ef";
+                doShake = true;
+                newNxtMag = 1;
+                break;
+            }
+            case "m43": { // 雷帝の裁き MAG×2.45 MP20%消費 40%スタン
+                const mpCost = trySpendMagicMp("雷");
+                if (mpCost == null) {
+                    newNxtMag = 1;
+                    break;
+                }
+                dmg = mag(2.8);
+                ne.hp -= dmg;
+                if (Math.random() < 0.4) {
+                    newEStun = true;
+                    logMsg = "雷帝の裁き！ " + dmg + "ダメ＋スタン！（MP" + mpCost + "消費）";
+                }
+                else {
+                    logMsg = "雷帝の裁き！ " + dmg + "ダメ（MP" + mpCost + "消費）";
+                }
+                logColor = "#ff4";
+                doShake = true;
+                newNxtMag = 1;
+                break;
+            }
+            case "m44": { // 深淵吸収 MAG×2.2 MP20%消費 ドレイン50%
+                const mpCost = trySpendMagicMp("深");
+                if (mpCost == null) {
+                    newNxtMag = 1;
+                    break;
+                }
+                dmg = mag(2.3);
+                ne.hp -= dmg;
+                const drain = playerHeal(dmg * 0.5);
+                np.hp = Math.min(np.maxHp, np.hp + drain);
+                logMsg = "深淵吸収！ " + dmg + "ダメ＋" + drain + "HP吸収（MP" + mpCost + "消費）";
+                logColor = "#a8f";
+                doShake = true;
+                newNxtMag = 1;
+                break;
+            }
+            case "m45": { // 星砕き MAG×3.1 MP25%消費
+                const mpCost = trySpendMagicMp("星");
+                if (mpCost == null) {
+                    newNxtMag = 1;
+                    break;
+                }
+                dmg = mag(4.0);
+                ne.hp -= dmg;
+                logMsg = "星砕き！ " + dmg + "ダメ（MP" + mpCost + "消費）";
+                logColor = "#ffd";
+                doShake = true;
+                newNxtMag = 1;
+                break;
+            }
+            case "m46": { // 聖域の光 MAG×2.0 MP22%消費+HP+25%
+                const mpCost = trySpendMagicMp("聖域");
+                if (mpCost == null) {
+                    newNxtMag = 1;
+                    break;
+                }
+                dmg = mag(2.2);
+                ne.hp -= dmg;
+                healed = playerHeal(np.maxHp * 0.25);
+                np.hp = Math.min(np.maxHp, np.hp + healed);
+                logMsg = "聖域の光！ " + dmg + "ダメ＋HP+" + healed + "（MP" + mpCost + "消費）";
+                logColor = "#ffd";
+                doShake = true;
+                newNxtMag = 1;
+                break;
+            }
+            case "m47": // 完全防御 被ダメ80%軽減
+                newDefStance = { type: "guard", mult: 0.2, turns: 3 };
+                logMsg = "完全防御！ 被ダメ80%軽減を3ターン";
+                logColor = "#48f";
+                break;
+            case "m48": // 覚醒 ATK/MAG/DEF×2.0 3T
+                newEDebuff = { atk: 2.0, mag: 2.0, def: 2.0, turns: 3 };
+                logMsg = "覚醒！ ATK/MAG/DEF×2.0を3ターン！";
+                logColor = "#fa0";
+                break;
+            case "m49": { // 逆転の一撃 HP少ないほど強 ATK×2.0〜4.5
+                const hpRatio = np.hp / np.maxHp;
+                const mult = 2.0 + 2.5 * (1 - hpRatio);
+                dmg = phys(mult);
+                ne.hp -= dmg;
+                logMsg = "逆転の一撃！ " + dmg + "ダメ（×" + mult.toFixed(1) + "）";
+                logColor = "#f55";
+                doShake = true;
+                newNxtPhys = 1;
+                break;
+            }
+            case "m50": // 呪王の刻印 敵ATK/DEF×0.5 3T
+                newPBuff = { atk: pBuff.atk * 0.4, mag: (pBuff.mag || 1) * 0.4, def: pBuff.def * 0.4, turns: 3 };
+                logMsg = "呪王の刻印！ 敵ATK/MAG/DEF×0.4を3ターン";
+                logColor = "#c5f";
+                break;
+            case "m51": // 不屈の再生 HP+45%+次被ダメ20%軽減
+                healed = playerHeal(np.maxHp * 0.45);
+                np.hp = Math.min(np.maxHp, np.hp + healed);
+                newDefStance = { type: "guard", mult: 0.8, turns: 3 };
+                logMsg = "不屈の再生！ HP+" + healed + "＋被ダメ20%軽減3T";
+                logColor = "#9f9";
+                break;
+            case "m52": { // 終焉突き 敵HP少ないほど強 ATK×2.0〜4.5
+                const eHpRatio = ne.hp / ne.maxHp;
+                const mult = 2.0 + 2.5 * (1 - eHpRatio);
+                dmg = phys(mult);
+                ne.hp -= dmg;
+                logMsg = "終焉突き！ " + dmg + "ダメ（×" + mult.toFixed(1) + "）";
+                logColor = "#f88";
+                doShake = true;
+                newNxtPhys = 1;
+                break;
+            }
+            case "m53": { // 魔封じ MAG×1.0 MP消費+50%スタン
+                const mpCost = trySpendMagicMp("封");
+                if (mpCost == null) {
+                    newNxtMag = 1;
+                    break;
+                }
+                dmg = mag(1.0);
+                ne.hp -= dmg;
+                if (Math.random() < 0.5) {
+                    newEStun = true;
+                    logMsg = "魔封じ！ " + dmg + "ダメ＋スタン！（MP" + mpCost + "消費）";
+                }
+                else {
+                    logMsg = "魔封じ！ " + dmg + "ダメ（MP" + mpCost + "消費）";
+                }
+                logColor = "#888";
+                doShake = true;
+                newNxtMag = 1;
+                break;
+            }
+            // ─── ガチャ追加技 ───
+            case "g01": { const mv = Math.round(np.maxMp * 0.2); np.mp = Math.min(np.maxMp, np.mp + mv); newDefStance = { type: "guard", mult: 0.8, turns: 3 }; logMsg = "守護の瞑想！ MP+" + mv + "＋3T被ダメ20%減"; logColor = "#8ef"; } break;
+            case "g02": { const crit = Math.random() < 0.2; dmg = phys(crit ? 3 : 1); ne.hp -= dmg; logMsg = (crit ? "会 会心撃！ 会心!! " : "会 会心撃！ ") + dmg + "ダメ"; logColor = "#f77"; doShake = true; newNxtPhys = 1; } break;
+            case "g03": { const m = (ne.hp >= ne.maxHp * 0.5) ? 2.2 : 0.5; dmg = phys(m); ne.hp -= dmg; logMsg = "処刑斬り！ " + dmg + "ダメ（×" + m + "）"; logColor = "#f55"; doShake = true; newNxtPhys = 1; } break;
+            case "g04": { const c = trySpendMagicMp("衰弱魔弾"); if (c == null) { newNxtPhys = 1; break; } dmg = mag(1.8); ne.hp -= dmg; newPBuff = { ...pBuff, atk: pBuff.atk * 0.8, turns: Math.max(pBuff.turns, 3) }; logMsg = "衰弱魔弾！ " + dmg + "ダメ＋敵ATK3T×0.8（MP" + c + "）"; logColor = "#a8f"; doShake = true; newNxtMag = 1; } break;
+            case "g05": { dmg = phys(1.2); ne.hp -= dmg; const dr = playerHeal(Math.round(dmg * 0.5)); np.hp = Math.min(np.maxHp, np.hp + dr); logMsg = "血吸い斬り！ " + dmg + "ダメ＋" + dr + "回復"; logColor = "#f55"; doShake = true; newNxtPhys = 1; } break;
+            case "g06": { np.regenTurns = 3; const rg = Math.max(1, Math.round(np.maxHp * 0.1)); np.hp = Math.min(np.maxHp, np.hp + rg); np.regenTurns -= 1; logMsg = "癒しの祈祷！ 3ターン毎ターンHP10%回復（今+" + rg + "）"; logColor = "#f9a"; } break;
+            case "g07": { const c = trySpendMagicMp("猛毒炎"); if (c == null) { newNxtPhys = 1; break; } newEPoison = Math.max(newEPoison, 3); newEBurn = Math.max(newEBurn, 3); logMsg = "猛毒炎！ 毒3T＋火傷3T付与（MP" + c + "）"; logColor = "#9f9"; } break;
+            case "g08": { newEDebuff = { atk: 2, mag: 2, def: eDebuff.def, turns: 2 }; newDefStance = { type: "guard", mult: 1.2, turns: 2 }; logMsg = "捨て身の構え！ 2T与ダメ×2・被ダメ×1.2"; logColor = "#fa0"; } break;
+            case "g09": { const m = growSlashMult(np); np.g09Lv = (np.g09Lv || 0) + 1; dmg = phys(m); ne.hp -= dmg; logMsg = "成長斬り！ " + dmg + "ダメ（×" + m.toFixed(2) + "）"; logColor = "#ff6"; doShake = true; newNxtPhys = 1; } break;
+            case "g10": { newEDebuff = { atk: Math.max(1, eDebuff.atk), mag: Math.max(1, eDebuff.mag), def: Math.max(1, eDebuff.def), turns: eDebuff.turns }; setNxtPhys(1); gNoop(false); if (eIsGuarding) { setDefStance(null); eStanceBroken = true; } logMsg = "浄化！ 自分の弱体とあなたの強化を解除"; logColor = "#d8e8ff"; } break;
+            case "g11": if (ne.isBoss) { logMsg = "死神の宣告！ …ボスには効かない"; } else { ne.deathMark = 4; logMsg = "死神の宣告！ 4ターン後に敵は死ぬ"; } logColor = "#c5f"; break;
+            case "g12": { const em = lastPlayerMove;
+                if (!em) { dmg = phys(1.2); ne.hp -= dmg; logMsg = "模倣！ まねる技がまだ無い… " + dmg + "ダメ"; }
+                else {
+                    const mult = em.mult || em.atkMult || em.magMult || 1.0;
+                    if (em.etype === "mag" || em.etype === "mixed") dmg = mag(mult); else dmg = phys(mult);
+                    ne.hp -= dmg;
+                    if (em.ePoison) newEPoison = Math.max(newEPoison, em.ePoison);
+                    if (em.eBurn) newEBurn = Math.max(newEBurn, em.eBurn);
+                    if (em.eStun) newEStun = true;
+                    logMsg = "模倣！ " + em.label + " を再現 " + dmg + "ダメ";
+                }
+                logColor = "#adf"; doShake = true; newNxtPhys = 1; newNxtMag = 1; } break;
+            case "g13": { const c = trySpendMagicMp("魔力解放斬"); if (c == null) { newNxtPhys = 1; break; } dmg = phys(2.1); ne.hp -= dmg; logMsg = "魔力解放斬！ " + dmg + "ダメ（MP" + c + "消費）"; logColor = "#c8f"; doShake = true; newNxtPhys = 1; } break;
+            case "g14": { let m = 1.0; if ((np.gold || 0) >= 100) { np.gold -= 100; m = 2.5; } dmg = phys(m); ne.hp -= dmg; logMsg = "成金斬り！ " + dmg + "ダメ" + (m === 2.5 ? "（100G消費）" : "（G不足で×1）"); logColor = "#e0b84c"; doShake = true; newNxtPhys = 1; } break;
+            case "g15": setGMagBarrier(true); logMsg = "マジックバリア！ 次の魔法ダメージ0＋50%反射"; logColor = "#8ef"; break;
+            case "g16": { const ebomb = { id: "ebomb", label: "爆弾", emoji: "弾", color: "#ff8a3a", etype: "ebomb" }; const er = (ne.reel && ne.reel.length) ? ne.reel : (ENEMY_REELS[ne.rarity] || ENEMY_REELS.common); ne.reel = er.map(s => (s && (s.id === "miss" || s.etype === "miss")) ? { ...ebomb } : s); logMsg = "トラップリール！ あなたのミスを爆弾に変えた（踏むと最大HP20%）"; logColor = "#fa0"; } break;
+            case "g17": { const c = trySpendMagicMp("氷結の鎖"); if (c == null) { newNxtPhys = 1; break; } dmg = mag(1.8); ne.hp -= dmg; if (Math.random() < 0.3) newEStun = true; logMsg = "氷結の鎖！ " + dmg + "ダメ" + (newEStun ? "＋行動不能!" : "") + "（MP" + c + "）"; logColor = "#adf"; doShake = true; newNxtMag = 1; } break;
+            case "g18": if (ne.isBoss) { dmg = phys(4.4); ne.hp -= dmg; logMsg = "死神の審判！ " + dmg + "ダメ"; doShake = true; } else if (Math.random() < 0.5) { ne.hp = 0; logMsg = "死神の審判！ 即死!!"; } else { dmg = phys(1.0); ne.hp -= dmg; logMsg = "死神の審判！ 即死失敗… " + dmg + "ダメ"; doShake = true; } logColor = "#c5f"; newNxtPhys = 1; break;
+            case "g19": dmg = phys(2.0); ne.hp -= dmg; logMsg = "虚無の一撃！ " + dmg + "ダメ"; logColor = "#888"; doShake = true; newNxtPhys = 1; break;
+            case "g20": { dmg = phys(1.5); ne.hp -= dmg; ne.reel = enemyReelWithOneMiss((ne.reel && ne.reel.length) ? ne.reel : (ENEMY_REELS[ne.rarity] || ENEMY_REELS.common)); logMsg = "偽りの奥の手！ " + dmg + "ダメ＋敵リール1つをミスに"; logColor = "#c8f"; doShake = true; newNxtPhys = 1; } break;
+            case "g21": { const c = trySpendMagicMp("英雄の軍勢"); if (c == null) { newNxtPhys = 1; break; } if (!np.heroReel) np.heroReel = (np.reel || []).map(s => ({ ...s })); const ken = MOVES_BY_ID["m36"]; np.reel = (np.reel || []).map(() => ({ ...ken })); np.heroTurns = 3; newEDebuff = { atk: 1.2, mag: eDebuff.mag, def: eDebuff.def, turns: 3 }; logMsg = "英雄の軍勢！ 3T全リール必殺斬り＋ATK×1.2"; logColor = "#ffd"; } break;
+            case "bomb": // トラップリールの爆弾コマンド（大ダメージ）
+                dmg = phys(3.0); ne.hp -= dmg; logMsg = "爆弾コマンド！ " + dmg + "ダメ"; logColor = "#ff8a3a"; doShake = true; newNxtPhys = 1;
+                break;
+            case "miss": // ミス
+                logMsg = "ミス！ 何も起きなかった";
+                logColor = "#555";
+                break;
+            default:
+                logMsg = "？ 不明な技: " + slot.id;
+                break;
+        }
+        // アフターカイアイの更新
+        if (["m01", "m02", "m03", "m04", "m16", "m17", "m18", "m19", "m20",
+            "m36", "m37", "m38", "m39", "m40", "m34", "m35", "m49", "m52"].includes(slot.id)) {
+            newAftKiai = false; // 物理技使用でリセット
+        }
+        if (dmg > 0) {
+            const affinityMark = enemyAffinityText(slot, player);
+            if (affinityMark) logMsg += " " + affinityMark;
+        }
+        if (critHit && dmg > 0) { logMsg = "会心の一撃！ " + logMsg; logColor = "#ffe066"; }
+        addLog(logMsg, logColor);
+        doSkillFlash(slot, logColor, logMsg, "player");
+        playEffect(slot, "player");
+        if (doShake) {
+            FileSE.damage(); // ダメージ音（ファイル）
+            setShakeP(true);
+            setTimeout(() => setShakeP(false), 380);
+        }
+        setEDebuff(newEDebuff);
+        setENextAtkBuff(newNxtPhys);
+        setGNxtMag(newNxtMag);
+        setGAftKiai(newAftKiai);
+        // 防御スタンス: 新しく防御技を使えば上書き、それ以外なら既存スタンスを維持（ターン制）
+        if (newDefStance) {
+            setEDefStance(newDefStance);
+        }
+        // newDefStanceがnullの場合は既存のeDefStanceをそのまま維持（敵ターンで減算される）
+        // 敵の防御・カウンター系バフはプレイヤー行動でターン経過し、永続化させない
+        if (defStance && !eStanceBroken) {
+            const remainEnemyGuard = ((defStance.turns ?? 1) - 1);
+            if (remainEnemyGuard > 0)
+                setDefStance({ ...defStance, turns: remainEnemyGuard });
+            else
+                setDefStance(null);
+        }
+        setPBuff(newPBuff);
+        setHNxtAtk(newENxtAtk);
+        if (arenaRef.current) { setENxtAtk(1); if (barrierHit) setMagBarrier(false); }
+        setPPoison(newEPoison);
+        setPBurn(newEBurn);
+        setPStun(newEStun);
+        if (gHealReduce && gHealReduce.turns > 0) {
+            setGHealReduce(prev => {
+                const turns = Math.max(0, (prev.turns || 0) - 1);
+                return turns > 0 ? { ...prev, turns } : { mult: 1, turns: 0 };
+            });
+        }
+        // 2026-12-10 敵の受け流し：魔法以外の攻撃を受けたら ATK×ctrMult で反撃（破魔撃・浄化で解除したときは出ない）
+        if (defStance && defStance.type === "counter" && !eStanceBroken && dmg > 0 && slot.type !== "mag" && ne.hp > 0 && (defStance.ctrMult ?? defStance.atk ?? 0) > 0) {
+            const pGuard = eDefStance ? (typeof eDefStance.mult === "number" ? eDefStance.mult : (typeof eDefStance.dmg === "number" ? eDefStance.dmg : 1)) : 1;
+            const eCtr = Math.max(1, Math.round(calcDmg(ne.atk * (defStance.ctrMult ?? defStance.atk ?? 0) * ((pBuff && pBuff.atk) || 1), np.def * ((newEDebuff && newEDebuff.def) || 1)) * pGuard));
+            np.hp -= eCtr;
+            addLog("反撃！ " + eCtr + "ダメ", "#f88");
+            doFlash("反 " + eCtr + "!", "#f88", { side: "enemy" });
+        }
+        // ── スコア集計：与えたダメージ数とリールの合計レアリティを累積 ──
+        np.totalDamage = (np.totalDamage || 0) + Math.max(0, player.hp - ne.hp);
+        np.totalRarity = (np.totalRarity || 0) + (slot.rarity || 0);
+        // プレイヤーが力尽きた場合（自傷技など）：不死鳥の羽があれば一度だけ復活
+        if (np.hp <= 0) {
+            if (hasItemId(np, "phoenix_feather")) {
+                np.hp = Math.max(1, Math.round(np.maxHp * 0.5));
+                np.reel = reelWithOneMiss(np.reel);
+                np.inventory = removeOneItemId(np, "phoenix_feather");
+                addLog("不死鳥の羽！ HP" + np.hp + "で復活（リール1つがミスに）", "#ff8a4a");
+                doFlash("《復活》HP" + np.hp, "#ff8a4a", { side: "enemy" });
+                SE.sys("levelup");
+            }
+            else {
+                np.hp = 0;
+                setEnemy(np);
+                SE.sys("dead");
+                addLog("力尽きた…", "#f44");
+                setTimeout(() => arenaFinish(true), 900);
+                return;
+            }
+        }
+        if (ne.hp <= 0) {
+            ne.hp = 0;
+            setPlayer(ne);
+            setEnemy(np);
+            gFrenzyRef.current = null;
+            setTimeout(() => arenaFinish(false), 900);
+            return;
+        }
+        setPlayer(ne);
+        setEnemy(np);
+        // 乱舞のコイン：2回目の技を最新状態で続けて発動
+        if (gFrenzyRef.current) {
+            const b = gFrenzyRef.current;
+            gFrenzyRef.current = null;
+            setTurn("resolving");
+            gNoop(b);
+            return;
+        }
+        // 狂戦士の薬：ターン経過
+        if (gBerserk > 0)
+            setGBerserk(t => Math.max(0, t - 1));
+        setTimeout(() => setTurn("playerSpin"), 1100);
+    }
     // ── 敵ターン ──────────────────────────────────────────────────────────────
     function doEnemySkill(slot) {
+        if (arenaRef.current) { setEnemyLastMove(slot); doGhostSkill(slot); return; } // 2026-12-11 対戦の相手はプレイヤーと同じ技の処理
         setTurn("resolving");
         setLockedMove(null);
         setEnemyLastMove(slot); // 模倣（g12）用に敵の技を記録
@@ -3982,7 +4974,7 @@ function App() {
                 setPlayer(np);
                 SE.sys("dead");
                 addLog("死亡…", "#f44");
-                setTimeout(() => setPhase("dead"), 900);
+                setTimeout(() => toDeadOrArena(), 900);
                 return;
             }
         }
@@ -4026,6 +5018,7 @@ function App() {
         return grown;
     }
     function resolveVictory(p, e) {
+        if (arenaRef.current) { arenaFinish(true); return; }
         SE.sys("victory");
         addLog("" + e.name + " を倒した！", "#c8a030");
         p = applyKillGrowth(p, e);
@@ -4234,11 +5227,15 @@ function App() {
         SE.sys(result.item.id.indexOf("shard") >= 0 || ["whetstone", "arcane_dust", "iron_scale"].includes(result.item.id) ? "levelup" : "heal");
     }
     if (phase === "title")
-        return React.createElement(TitleScreen, { onStart: () => { SE.unlock(); FileBGM.unlock(); FileBGM.resume(); SE.sys("select"); setLowRareNext(false); setPhase("jobSelect"); }, onStartLow: () => { SE.unlock(); FileBGM.unlock(); FileBGM.resume(); SE.sys("select"); setLowRareNext(true); setPhase("jobSelect"); }, lowRareOpen: hasClearedOnce(), onGacha: () => { SE.sys("select"); setPhase("gacha"); }, onRanking: () => { SE.sys("select"); setPhase("ranking"); }, onContinue: continueGame, hasSave: hasSave() });
+        return React.createElement(TitleScreen, { onStart: () => { SE.unlock(); FileBGM.unlock(); FileBGM.resume(); SE.sys("select"); setLowRareNext(false); setPhase("jobSelect"); }, onStartLow: () => { SE.unlock(); FileBGM.unlock(); FileBGM.resume(); SE.sys("select"); setLowRareNext(true); setPhase("jobSelect"); }, lowRareOpen: hasClearedOnce(), onGacha: () => { SE.sys("select"); setPhase("gacha"); }, onRanking: () => { SE.sys("select"); setPhase("ranking"); }, onArena: () => { SE.sys("select"); setPhase("arena"); }, onContinue: continueGame, hasSave: hasSave() });
     if (phase === "gacha")
         return React.createElement(GachaScreen, { onBack: () => setPhase("title") });
     if (phase === "ranking")
         return React.createElement(RankingPanel, { onBack: () => { const b = rankBack; setRankBack(null); setPhase(b || "title"); } });
+    if (phase === "arena")
+        return React.createElement(ArenaScreen, { onBack: () => { SE.sys("select"); setPhase("title"); }, onFight: startArena });
+    if (phase === "arenaResult")
+        return React.createElement(ArenaResultScreen, { res: arenaRes, onAgain: () => { SE.sys("select"); startArena(arenaRes.mine, arenaRes.opp); }, onList: () => { arenaRef.current = null; SE.sys("select"); setPhase("arena"); }, onTitle: () => { arenaRef.current = null; SE.sys("select"); setPhase("title"); } });
     if (phase === "jobSelect")
         return React.createElement(JobSelect, { onSelect: selectJob, lowRare: lowRareNext });
     if (phase === "dead")
@@ -4259,10 +5256,7 @@ function App() {
                 } }))),
         React.createElement("div", { style: { position: "relative", zIndex: 1 } },
             React.createElement("div", { style: S.header },
-                React.createElement("span", { style: S.floorBadge },
-                    "B",
-                    floor,
-                    "F"),
+                React.createElement("span", { style: S.floorBadge }, ...(arenaRef.current ? ["対戦"] : ["B", floor, "F"])),
                 React.createElement("span", { style: { color: "#c8a050", fontWeight: 700, fontSize: 12, fontFamily: "Georgia,serif", letterSpacing: 1 } }, player === null || player === void 0 ? void 0 :
                     "", player === null || player === void 0 ? void 0 :
                     player.name, player && player.lowRare ? "・レア2まで" : ""),
@@ -4645,8 +5639,8 @@ function BattlePanel({ player, enemy, turn, lockedMove, onPlayerStop, onEnemySto
                 React.createElement("span", { className: "enemyRimLight" }),
                 enemyAttackReady && React.createElement("span", { className: "enemyAttackTrail " + enemyAttackClass }),
                 enemyAttackReady && React.createElement("span", { className: "enemyAttackImpact " + enemyAttackClass }),
-                MONSTER_IMGS[enemy.name]
-                    ? React.createElement("img", { className: "enemySprite3d", src: MONSTER_IMGS[enemy.name], alt: enemy.name, style: { width: enemySpriteBase(enemy), height: enemySpriteBase(enemy), objectFit: "contain", scale: String(enemySpriteSize(enemy) / enemySpriteBase(enemy)), transformOrigin: "50% 65%", // 2026-12-10 場所取りは前のまま、見た目だけ拡大
+                (enemy.img || MONSTER_IMGS[enemy.name])
+                    ? React.createElement("img", { className: "enemySprite3d", src: (enemy.img || MONSTER_IMGS[enemy.name]), alt: enemy.name, style: { width: enemySpriteBase(enemy), height: enemySpriteBase(enemy), objectFit: "contain", scale: String(enemySpriteSize(enemy) / enemySpriteBase(enemy)), transformOrigin: "50% 65%", // 2026-12-10 場所取りは前のまま、見た目だけ拡大
                             filter: "drop-shadow(0 12px 10px rgba(0,0,0,0.75)) drop-shadow(0 0 14px " + rc + ") saturate(1.16) contrast(1.08)" } })
                     : React.createElement("span", { className: "enemyEmoji3d" }, enemy.emoji),
                 effectAnim && effectAnim.side === "enemy" &&
@@ -5152,7 +6146,7 @@ function ShopPanel({ floor, player, onLeave, log }) {
 }
 
 // ── 静的コンポーネント ───────────────────────────────────────────────────────
-function TitleScreen({ onStart, onStartLow, lowRareOpen, onGacha, onRanking, onContinue, hasSave }) {
+function TitleScreen({ onStart, onStartLow, lowRareOpen, onGacha, onRanking, onArena, onContinue, hasSave }) {
     // 2026-12-09 タイトル絵：1〜9階の通路に、奥から魔王と敵、手前に4人の職業。題名はドットの字で
     const E = React.createElement;
     // x＝真ん中の位置(%)、y＝足もとの高さ(下から%)、w＝幅(%)、b＝明るさ（奥ほど暗い）
@@ -5168,9 +6162,13 @@ function TitleScreen({ onStart, onStartLow, lowRareOpen, onGacha, onRanking, onC
     const [, setLangTick] = useState(0);
     const cmds = (hasSave ? [{ label: "つづきから", on: onContinue }, { label: "はじめから", on: onStart }] : [{ label: "はじめる", on: onStart }])
         .concat(lowRareOpen ? [{ label: "レア2までモード", on: onStartLow }] : []) // 2026-12-10 30階を一度クリアすると出る
-        .concat([{ label: "ランキング", on: onRanking }, { label: "ガチャ", on: onGacha }])
-        // 2026-12-10 言語の切りかえ（js/04b-i18n.js）。今が日本語なら「English」、英語なら「日本語」と出す
-        .concat(window.I18N ? [{ label: window.I18N.lang === "en" ? "日本語" : "English", on: () => { window.I18N.set(window.I18N.lang === "en" ? "ja" : "en"); setLangTick(t => t + 1); } }] : []);
+        .concat([{ label: "ランキング", on: onRanking }, { label: "対戦", on: onArena }, { label: "ガチャ", on: onGacha }])
+        ;
+    // 2026-12-10 言語の切りかえ（js/04b-i18n.js）。今が日本語なら「English」、英語なら「日本語」と出す。2026-12-11 コマンドから外して画面の下端へ
+    const langBtn = window.I18N ? E("button", { className: "titleLang", onClick: () => { window.I18N.set(window.I18N.lang === "en" ? "ja" : "en"); setLangTick(t => t + 1); },
+            style: { position: "absolute", left: "50%", bottom: 8, transform: "translateX(-50%)", zIndex: 4, background: "transparent", border: "1px solid #5a4a30", borderRadius: 3,
+                color: "#bfae86", fontSize: 12, padding: "4px 14px", fontFamily: "inherit", cursor: "pointer", letterSpacing: 1 } },
+        window.I18N.lang === "en" ? "日本語" : "English") : null;
     const [sel, setSel] = useState(0);
     const pic = (src, x, y, w, extra) => E("img", { src: src, alt: "", draggable: false, style: Object.assign({
             position: "absolute", left: (x - w / 2) + "%", bottom: y + "%", width: w + "%", height: "auto", pointerEvents: "none" }, extra || {}) });
@@ -5192,7 +6190,8 @@ function TitleScreen({ onStart, onStartLow, lowRareOpen, onGacha, onRanking, onC
             cmds.map((c, i) => E("button", { key: c.label, className: "titleCmdRow" + (sel === i ? " on" : ""),
                     onMouseEnter: () => setSel(i), onFocus: () => setSel(i), onTouchStart: () => setSel(i), onClick: c.on },
                 E("span", { className: "titleCmdCursor" }, sel === i ? "▶" : ""),
-                c.label)))));
+                c.label))),
+        langBtn));
 }
 const JOB_VISUALS = {
     warrior: { rune: "戦", title: "黒鉄の剣士", main: "#43221c", accent: "#b8793b", metal: "#6e6659", glow: "rgba(255,120,40,.40)", note: "業火を帯びた大剣で正面から断つ。",
@@ -5515,7 +6514,7 @@ function DeadScreen({ floor, player, onRetry, onShowRanking }) {
                 floor,
                 "\u968E\u306E\u95C7\u306B\u5451\u307E\u308C\u305F\u2026"),
             player && player.lowRare && React.createElement("p", { style: { color: "#c8982a", margin: 0, fontSize: 14, letterSpacing: 1 } }, "レア2までモード"),
-            React.createElement(ScoreSubmitBox, { floor: floor, player: player, accent: "#c8982a" })),
+            React.createElement(ScoreSubmitBox, { floor: floor, player: player, accent: "#c8982a" }), React.createElement(ArenaSubmitBox, { player: player, floor: floor, cleared: false })),
         React.createElement("div", { style: { display: "flex", gap: 10 } },
             onShowRanking && React.createElement("button", { style: { ...S.btnPrimary, fontSize: 12, padding: "8px 14px" }, onClick: onShowRanking }, "ランキング"), React.createElement("button", { style: S.btnDanger, onClick: leave }, "\u518D\u6311\u6226\u3059\u308B")), ask && React.createElement(LeaveAskBox, { onGo: onRetry, onBack: () => setAsk(false) })));
 }
@@ -5528,7 +6527,7 @@ function ClearScreen({ floor, player, onRetry, onShowRanking }) {
             React.createElement("p", { style: { color: "#e0b050", margin: 0, fontSize: 18, fontFamily: "Georgia,serif" } }, "\u5168\u3066\u306E\u9B54\u738B\u3092\u6253\u3061\u5012\u3057\u305F\uFF01"),
             player && player.lowRare && React.createElement("p", { style: { color: "#e8c040", margin: 0, fontSize: 14, letterSpacing: 1 } }, "レア2までモード"),
             player && player.justUnlockedLowRare && React.createElement("p", { style: { color: "#ffe6a0", margin: 0, fontSize: 14, lineHeight: 1.5, border: "1px solid #caa24a", padding: "6px 12px", background: "rgba(20,14,6,.9)" } }, "「レア2までモード」が遊べるようになった！ タイトルからえらべます"),
-            React.createElement(ScoreSubmitBox, { floor: floor || 30, player: player, accent: "#e8c040", cleared: true })),
+            React.createElement(ScoreSubmitBox, { floor: floor || 30, player: player, accent: "#e8c040", cleared: true }), React.createElement(ArenaSubmitBox, { player: player, floor: 30, cleared: true })),
         React.createElement("div", { style: { display: "flex", gap: 10 } },
             onShowRanking && React.createElement("button", { style: { ...S.btnPrimary, fontSize: 12, padding: "8px 14px" }, onClick: onShowRanking }, "ランキング"), React.createElement("button", { style: S.btnPrimary, onClick: leave }, "\u30BF\u30A4\u30C8\u30EB\u3078\u623B\u308B")), ask && React.createElement(LeaveAskBox, { onGo: onRetry, onBack: () => setAsk(false) })));
 }

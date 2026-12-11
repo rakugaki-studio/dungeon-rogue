@@ -6163,12 +6163,8 @@ function TitleScreen({ onStart, onStartLow, lowRareOpen, onGacha, onRanking, onA
     const cmds = (hasSave ? [{ label: "つづきから", on: onContinue }, { label: "はじめから", on: onStart }] : [{ label: "はじめる", on: onStart }])
         .concat(lowRareOpen ? [{ label: "レア2までモード", on: onStartLow }] : []) // 2026-12-10 30階を一度クリアすると出る
         .concat([{ label: "ランキング", on: onRanking }, { label: "対戦", on: onArena }, { label: "ガチャ", on: onGacha }])
-        ;
-    // 2026-12-10 言語の切りかえ（js/04b-i18n.js）。今が日本語なら「English」、英語なら「日本語」と出す。2026-12-11 コマンドから外して画面の下端へ
-    const langBtn = window.I18N ? E("button", { className: "titleLang", onClick: () => { window.I18N.set(window.I18N.lang === "en" ? "ja" : "en"); setLangTick(t => t + 1); },
-            style: { position: "absolute", left: "50%", bottom: 8, transform: "translateX(-50%)", zIndex: 4, background: "transparent", border: "1px solid #5a4a30", borderRadius: 3,
-                color: "#bfae86", fontSize: 12, padding: "4px 14px", fontFamily: "inherit", cursor: "pointer", letterSpacing: 1 } },
-        window.I18N.lang === "en" ? "日本語" : "English") : null;
+        // 2026-12-10 言語の切りかえ（js/04b-i18n.js）。今が日本語なら「English」、英語なら「日本語」と出す
+        .concat(window.I18N ? [{ label: window.I18N.lang === "en" ? "日本語" : "English", on: () => { window.I18N.set(window.I18N.lang === "en" ? "ja" : "en"); setLangTick(t => t + 1); } }] : []);
     const [sel, setSel] = useState(0);
     const pic = (src, x, y, w, extra) => E("img", { src: src, alt: "", draggable: false, style: Object.assign({
             position: "absolute", left: (x - w / 2) + "%", bottom: y + "%", width: w + "%", height: "auto", pointerEvents: "none" }, extra || {}) });
@@ -6190,8 +6186,7 @@ function TitleScreen({ onStart, onStartLow, lowRareOpen, onGacha, onRanking, onA
             cmds.map((c, i) => E("button", { key: c.label, className: "titleCmdRow" + (sel === i ? " on" : ""),
                     onMouseEnter: () => setSel(i), onFocus: () => setSel(i), onTouchStart: () => setSel(i), onClick: c.on },
                 E("span", { className: "titleCmdCursor" }, sel === i ? "▶" : ""),
-                c.label))),
-        langBtn));
+                c.label)))));
 }
 const JOB_VISUALS = {
     warrior: { rune: "戦", title: "黒鉄の剣士", main: "#43221c", accent: "#b8793b", metal: "#6e6659", glow: "rgba(255,120,40,.40)", note: "業火を帯びた大剣で正面から断つ。",

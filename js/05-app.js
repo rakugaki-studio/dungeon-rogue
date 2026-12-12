@@ -3307,7 +3307,7 @@ function App() {
             case "m18": // 鎧砕き ATK×1.2+敵DEF×0.8 2T
                 dmg = phys(1.2);
                 ne.hp -= dmg;
-                newEDebuff = { ...eDebuff, def: eDebuff.def * 0.8, turns: Math.max(eDebuff.turns, 3) };
+                newEDebuff = { ...eDebuff, def: Math.min(eDebuff.def, 0.8), turns: Math.max(eDebuff.turns, 3) };
                 logMsg = "鎧砕き！ " + dmg + "ダメ＋敵DEF3T×0.8";
                 logColor = "#fa0";
                 doShake = true;
@@ -3451,12 +3451,12 @@ function App() {
                 break;
             }
             case "m27": // 呪縛 敵ATK×0.6 3T
-                newEDebuff = { ...eDebuff, atk: eDebuff.atk * 0.6, turns: Math.max(eDebuff.turns, 3) };
+                newEDebuff = { ...eDebuff, atk: Math.min(eDebuff.atk, 0.6), turns: Math.max(eDebuff.turns, 3) };
                 logMsg = "呪縛！ 敵ATK3T×0.6";
                 logColor = "#c5f";
                 break;
             case "m28": // 鋭い眼光 敵DEF×0.65 3T
-                newEDebuff = { ...eDebuff, def: eDebuff.def * 0.65, turns: Math.max(eDebuff.turns, 3) };
+                newEDebuff = { ...eDebuff, def: Math.min(eDebuff.def, 0.65), turns: Math.max(eDebuff.turns, 3) };
                 logMsg = "鋭い眼光！ 敵DEF3T×0.65";
                 logColor = "#ffa";
                 break;
@@ -3504,7 +3504,7 @@ function App() {
             case "m35": // 重圧 ATK×1.0+敵ATK3T×0.7
                 dmg = phys(1.0);
                 ne.hp -= dmg;
-                newEDebuff = { ...eDebuff, atk: eDebuff.atk * 0.7, turns: Math.max(eDebuff.turns, 3) };
+                newEDebuff = { ...eDebuff, atk: Math.min(eDebuff.atk, 0.7), turns: Math.max(eDebuff.turns, 3) };
                 logMsg = "重圧！ " + dmg + "ダメ＋敵ATK3T×0.7";
                 logColor = "#aaa";
                 doShake = true;
@@ -3698,7 +3698,7 @@ function App() {
                 break;
             }
             case "m50": // 呪王の刻印 敵ATK/DEF×0.5 3T
-                newEDebuff = { atk: eDebuff.atk * 0.4, mag: (eDebuff.mag || 1) * 0.4, def: eDebuff.def * 0.4, turns: 3 };
+                newEDebuff = { ...eDebuff, atk: Math.min(eDebuff.atk, 0.4), mag: Math.min(eDebuff.mag || 1, 0.4), def: Math.min(eDebuff.def, 0.4), turns: Math.max(eDebuff.turns || 0, 3) };
                 logMsg = "呪王の刻印！ 敵ATK/MAG/DEF×0.4を3ターン";
                 logColor = "#c5f";
                 break;
@@ -3744,7 +3744,7 @@ function App() {
             case "g01": { const mv = Math.round(np.maxMp * 0.2); np.mp = Math.min(np.maxMp, np.mp + mv); newDefStance = { type: "guard", mult: 0.8, turns: 3 }; logMsg = "守護の瞑想！ MP+" + mv + "＋3T被ダメ20%減"; logColor = "#8ef"; } break;
             case "g02": { const crit = Math.random() < 0.2; dmg = phys(crit ? 3 : 1); ne.hp -= dmg; logMsg = (crit ? "会 会心撃！ 会心!! " : "会 会心撃！ ") + dmg + "ダメ"; logColor = "#f77"; doShake = true; newNxtPhys = 1; } break;
             case "g03": { const m = (ne.hp >= ne.maxHp * 0.5) ? 2.2 : 0.5; dmg = phys(m); ne.hp -= dmg; logMsg = "処刑斬り！ " + dmg + "ダメ（×" + m + "）"; logColor = "#f55"; doShake = true; newNxtPhys = 1; } break;
-            case "g04": { const c = trySpendMagicMp("衰弱魔弾"); if (c == null) { newNxtPhys = 1; break; } dmg = mag(1.8); ne.hp -= dmg; newEDebuff = { ...eDebuff, atk: eDebuff.atk * 0.8, turns: Math.max(eDebuff.turns, 3) }; logMsg = "衰弱魔弾！ " + dmg + "ダメ＋敵ATK3T×0.8（MP" + c + "）"; logColor = "#a8f"; doShake = true; newNxtMag = 1; } break;
+            case "g04": { const c = trySpendMagicMp("衰弱魔弾"); if (c == null) { newNxtPhys = 1; break; } dmg = mag(1.8); ne.hp -= dmg; newEDebuff = { ...eDebuff, atk: Math.min(eDebuff.atk, 0.8), turns: Math.max(eDebuff.turns, 3) }; logMsg = "衰弱魔弾！ " + dmg + "ダメ＋敵ATK3T×0.8（MP" + c + "）"; logColor = "#a8f"; doShake = true; newNxtMag = 1; } break;
             case "g05": { dmg = phys(1.2); ne.hp -= dmg; const dr = playerHeal(Math.round(dmg * 0.5)); np.hp = Math.min(np.maxHp, np.hp + dr); logMsg = "血吸い斬り！ " + dmg + "ダメ＋" + dr + "回復"; logColor = "#f55"; doShake = true; newNxtPhys = 1; } break;
             case "g06": { np.regenTurns = 3; const rg = Math.max(1, Math.round(np.maxHp * 0.1)); np.hp = Math.min(np.maxHp, np.hp + rg); np.regenTurns -= 1; logMsg = "癒しの祈祷！ 3ターン毎ターンHP10%回復（今+" + rg + "）"; logColor = "#f9a"; } break;
             case "g07": { const c = trySpendMagicMp("猛毒炎"); if (c == null) { newNxtPhys = 1; break; } newEPoison = Math.max(newEPoison, 3); newEBurn = Math.max(newEBurn, 3); logMsg = "猛毒炎！ 毒3T＋火傷3T付与（MP" + c + "）"; logColor = "#9f9"; } break;
@@ -4243,7 +4243,7 @@ function App() {
             case "m18": // 鎧砕き ATK×1.2+敵DEF×0.8 2T
                 dmg = phys(1.2);
                 ne.hp -= dmg;
-                newPBuff = { ...pBuff, def: pBuff.def * 0.8, turns: Math.max(pBuff.turns, 3) };
+                newPBuff = { ...pBuff, def: Math.min(pBuff.def, 0.8), turns: Math.max(pBuff.turns, 3) };
                 logMsg = "鎧砕き！ " + dmg + "ダメ＋敵DEF3T×0.8";
                 logColor = "#fa0";
                 doShake = true;
@@ -4387,12 +4387,12 @@ function App() {
                 break;
             }
             case "m27": // 呪縛 敵ATK×0.6 3T
-                newPBuff = { ...pBuff, atk: pBuff.atk * 0.6, turns: Math.max(pBuff.turns, 3) };
+                newPBuff = { ...pBuff, atk: Math.min(pBuff.atk, 0.6), turns: Math.max(pBuff.turns, 3) };
                 logMsg = "呪縛！ 敵ATK3T×0.6";
                 logColor = "#c5f";
                 break;
             case "m28": // 鋭い眼光 敵DEF×0.65 3T
-                newPBuff = { ...pBuff, def: pBuff.def * 0.65, turns: Math.max(pBuff.turns, 3) };
+                newPBuff = { ...pBuff, def: Math.min(pBuff.def, 0.65), turns: Math.max(pBuff.turns, 3) };
                 logMsg = "鋭い眼光！ 敵DEF3T×0.65";
                 logColor = "#ffa";
                 break;
@@ -4440,7 +4440,7 @@ function App() {
             case "m35": // 重圧 ATK×1.0+敵ATK3T×0.7
                 dmg = phys(1.0);
                 ne.hp -= dmg;
-                newPBuff = { ...pBuff, atk: pBuff.atk * 0.7, turns: Math.max(pBuff.turns, 3) };
+                newPBuff = { ...pBuff, atk: Math.min(pBuff.atk, 0.7), turns: Math.max(pBuff.turns, 3) };
                 logMsg = "重圧！ " + dmg + "ダメ＋敵ATK3T×0.7";
                 logColor = "#aaa";
                 doShake = true;
@@ -4634,7 +4634,7 @@ function App() {
                 break;
             }
             case "m50": // 呪王の刻印 敵ATK/DEF×0.5 3T
-                newPBuff = { atk: pBuff.atk * 0.4, mag: (pBuff.mag || 1) * 0.4, def: pBuff.def * 0.4, turns: 3 };
+                newPBuff = { ...pBuff, atk: Math.min(pBuff.atk, 0.4), mag: Math.min(pBuff.mag || 1, 0.4), def: Math.min(pBuff.def, 0.4), turns: Math.max(pBuff.turns || 0, 3) };
                 logMsg = "呪王の刻印！ 敵ATK/MAG/DEF×0.4を3ターン";
                 logColor = "#c5f";
                 break;
@@ -4680,7 +4680,7 @@ function App() {
             case "g01": { const mv = Math.round(np.maxMp * 0.2); np.mp = Math.min(np.maxMp, np.mp + mv); newDefStance = { type: "guard", mult: 0.8, turns: 3 }; logMsg = "守護の瞑想！ MP+" + mv + "＋3T被ダメ20%減"; logColor = "#8ef"; } break;
             case "g02": { const crit = Math.random() < 0.2; dmg = phys(crit ? 3 : 1); ne.hp -= dmg; logMsg = (crit ? "会 会心撃！ 会心!! " : "会 会心撃！ ") + dmg + "ダメ"; logColor = "#f77"; doShake = true; newNxtPhys = 1; } break;
             case "g03": { const m = (ne.hp >= ne.maxHp * 0.5) ? 2.2 : 0.5; dmg = phys(m); ne.hp -= dmg; logMsg = "処刑斬り！ " + dmg + "ダメ（×" + m + "）"; logColor = "#f55"; doShake = true; newNxtPhys = 1; } break;
-            case "g04": { const c = trySpendMagicMp("衰弱魔弾"); if (c == null) { newNxtPhys = 1; break; } dmg = mag(1.8); ne.hp -= dmg; newPBuff = { ...pBuff, atk: pBuff.atk * 0.8, turns: Math.max(pBuff.turns, 3) }; logMsg = "衰弱魔弾！ " + dmg + "ダメ＋敵ATK3T×0.8（MP" + c + "）"; logColor = "#a8f"; doShake = true; newNxtMag = 1; } break;
+            case "g04": { const c = trySpendMagicMp("衰弱魔弾"); if (c == null) { newNxtPhys = 1; break; } dmg = mag(1.8); ne.hp -= dmg; newPBuff = { ...pBuff, atk: Math.min(pBuff.atk, 0.8), turns: Math.max(pBuff.turns, 3) }; logMsg = "衰弱魔弾！ " + dmg + "ダメ＋敵ATK3T×0.8（MP" + c + "）"; logColor = "#a8f"; doShake = true; newNxtMag = 1; } break;
             case "g05": { dmg = phys(1.2); ne.hp -= dmg; const dr = playerHeal(Math.round(dmg * 0.5)); np.hp = Math.min(np.maxHp, np.hp + dr); logMsg = "血吸い斬り！ " + dmg + "ダメ＋" + dr + "回復"; logColor = "#f55"; doShake = true; newNxtPhys = 1; } break;
             case "g06": { np.regenTurns = 3; const rg = Math.max(1, Math.round(np.maxHp * 0.1)); np.hp = Math.min(np.maxHp, np.hp + rg); np.regenTurns -= 1; logMsg = "癒しの祈祷！ 3ターン毎ターンHP10%回復（今+" + rg + "）"; logColor = "#f9a"; } break;
             case "g07": { const c = trySpendMagicMp("猛毒炎"); if (c == null) { newNxtPhys = 1; break; } newEPoison = Math.max(newEPoison, 3); newEBurn = Math.max(newEBurn, 3); logMsg = "猛毒炎！ 毒3T＋火傷3T付与（MP" + c + "）"; logColor = "#9f9"; } break;
